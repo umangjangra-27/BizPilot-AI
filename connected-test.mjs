@@ -130,14 +130,105 @@ try {
     await exportFile("Updated office plan");
     step("Local plan and export");
     await click("Research");
-    await fill("Search Crossref by title", "small business management");
+    await click("quick · 1");
+    await fill("Research question", "small business management");
     await click("Search and save");
     await p
       .getByText(/https:\/\/doi.org/)
       .first()
       .waitFor({ timeout: 30000 });
+    await text("Executive summary", 95000);
+    await click("Edit report");
+    await fill("Findings and notes", "Follow up with independent studies");
+    await click("Save report");
+    await text("Follow up with independent studies");
     await exportFile("https://doi.org/");
+    await p.reload();
+    await click("Research");
+    await fill("Search reports", "independent studies");
+    await click("Find reports");
+    await p
+      .getByRole("button", { name: /small business management/i })
+      .first()
+      .click();
+    await text("Follow up with independent studies");
+    await text("Executive summary");
+    for (const width of [390, 820, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        "Research overflow " + width,
+      );
+      if (process.env.RESEARCH_SCREENSHOTS === "1") {
+        await p.evaluate(() => window.scrollTo(0, 0));
+        await p.screenshot({
+          path: "database/.local/research-" + width + ".png",
+        });
+      }
+    }
     step("Crossref export");
+    await click("Competitors");
+    for (const name of ["North Studio", "South Studio"]) {
+      if (name === "North Studio") {
+        await click("Discover competitors");
+        await click("quick · 1");
+        await fill("Research question", "Studio products");
+        await click("Search and save");
+        await text("Executive summary", 95000);
+        await click("Review candidate");
+      } else await click("Add competitor");
+      await fill("Company name", name);
+      await fill("Product name", "Launch");
+      await fill(
+        "Features, comma separated",
+        name === "North Studio" ? "Search, Calendar" : "Search",
+      );
+      if (name === "North Studio") {
+        await fill("Public price, exact quote", "$25");
+        await p
+          .locator('select[name="ref0"]')
+          .selectOption({ label: "North Studio plans" });
+      }
+      await click("Save competitor");
+      await text("Profile saved");
+      if (name === "North Studio") {
+        await click("Research competitor");
+        await p
+          .getByRole("button", { name: /Studio products/ })
+          .first()
+          .click();
+        await click("Save research snapshot");
+        await text("SWOT · AI interpretation", 95000);
+        await text("Research snapshot saved");
+      }
+      await p.getByLabel("Compare " + name, { exact: true }).check();
+    }
+    await click("Compare and save (2)");
+    await text("Potential advantages");
+    await text("$25");
+    for (const width of [390, 820, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        "Comparison overflow " + width,
+      );
+    }
+    if (process.env.RESEARCH_SCREENSHOTS === "1") {
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.screenshot({ path: "database/.local/compare.png" });
+    }
+    await click("Research");
+    await click("Competitors");
+    await p
+      .getByRole("button", { name: /North Studio.*South Studio/ })
+      .first()
+      .click();
+    await text("Market gap questions");
+    step("Competitor comparison");
     await click("Reports");
     await fill("Title", "Q1");
     await fill("Report text", "Project status summary");

@@ -11,6 +11,7 @@ import { Theme, Loading } from "./ui/common";
 import { AIOrb } from "./orb";
 import { ArrowLeft, LogOut, Plus, Download } from "lucide-react";
 import "./connected.css";
+const Intelligence = React.lazy(() => import("./intelligence"));
 
 type API = ReturnType<typeof createV1Client>;
 type Session = { client: SupabaseClient; api: API };
@@ -46,7 +47,8 @@ const sections = {
   Projects: "/projects",
   Tasks: "/tasks",
   "Business plans": "/business-plans",
-  Research: "/research",
+  Research: "",
+  Competitors: "",
   Finance: "/finance/transactions",
   Documents: "/documents",
   Reports: "/reports",
@@ -357,7 +359,13 @@ function describeAnalysis(
     .join("\n\n");
 }
 function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
-  const [tab, select] = useState<Tab>("Overview"),
+  const [tab, select] = useState<Tab>(
+      location.hash === "#research"
+        ? "Research"
+        : location.hash === "#competitors"
+          ? "Competitors"
+          : "Overview",
+    ),
     [rows, set] = useState<RecordItem[]>([]),
     [overview, stats] = useState<Overview>(),
     [links, link] = useState<RecordItem[]>([]),
@@ -404,6 +412,7 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
     }
   }
   async function load() {
+    if (tab === "Research" || tab === "Competitors") return;
     if (!path) {
       stats(await call(admin ? "/analytics/overview" : "/analytics/projects"));
       return;
@@ -436,6 +445,13 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
     void run(load);
   }, [tab, offset]);
   function navigate(t: Tab) {
+    window.history.replaceState(
+      window.history.state,
+      "",
+      location.pathname +
+        location.search +
+        (t === "Research" || t === "Competitors" ? "#" + t.toLowerCase() : ""),
+    );
     select(t);
     set([]);
     page(0);
@@ -491,8 +507,6 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
     }
     if (tab === "Documents") {
       await api.upload(space.id, f.get("file") as File);
-    } else if (tab === "Research") {
-      await create("/research/search", { title });
     } else {
       if (tab === "Tasks") data.project_id = val("project");
       if (tab === "Reports") data.body = val("body");
@@ -536,7 +550,7 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
   }
   async function download(id: string) {
     const file = await call<Blob>(path + "/" + id + "/export", {
-      method: tab === "Research" ? "POST" : "GET",
+      method: "GET",
     });
     const a = document.createElement("a");
     a.download = tab + ".txt";
@@ -547,7 +561,7 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
   const chat = tab === "Assistant",
     plan = tab === "Business plans",
     docs = tab === "Documents",
-    research = tab === "Research",
+    intel = tab === "Research" || tab === "Competitors",
     finance = tab === "Finance",
     tasks = tab === "Tasks";
   return (
@@ -569,354 +583,380 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
             </button>
           ))}
       </nav>
-      <div className="between">
-        <h2>{tab}</h2>
-        {chat && thread && (
-          <button
-            disabled={busy}
-            onClick={() => {
-              open("");
-              history([]);
-            }}
-          >
-            <Plus />
-            New conversation
-          </button>
-        )}
-      </div>
-      {busy && (
-        <div role="status" className="flex">
-          {chat && <AIOrb state={partial ? "streaming" : "thinking"} />}{" "}
-          {partial || "Working…"}
-          {streaming && (
-            <button onClick={() => controller.current?.abort()}>Stop</button>
-          )}
-        </div>
-      )}
-      {error && (
-        <p role="alert">
-          {error}
-          <button disabled={busy} onClick={() => run(load)}>
-            Reload
-          </button>
-        </p>
-      )}
-      {message && <p className="card result">{message}</p>}
-      {tab === "Overview" && overview && (
-        <div className="cloud-metrics">
-          {[
-            ["Projects", overview.projects],
-            ["Tasks", overview.tasks],
-            ["Completed", overview.completed],
-            ...(overview.balances || []).flatMap((b) => [
-              ["Revenue", b.currency + " " + b.revenue],
-              ["Expenses", b.currency + " " + b.expenses],
-              ["Net", b.currency + " " + b.net],
-            ]),
-          ].map(([k, v], i) => (
-            <section className="card" key={i}>
-              <small>{k}</small>
-              <h2>{v}</h2>
-            </section>
-          ))}
-        </div>
-      )}
-      {chat && (
+      {intel ? (
+        <React.Suspense fallback={<Loading />}>
+          <Intelligence
+            api={api}
+            space={space}
+            competitors={tab === "Competitors"}
+            navigate={navigate}
+          />
+        </React.Suspense>
+      ) : (
         <>
-          <p>
-            {local
-              ? "Local AI · Recent messages and workspace counts are used."
-              : "Workspace queries · Ask for projects or open tasks."}
-          </p>
-          {messages.map((m, i) => (
-            <div className="card result" key={i}>
-              <strong>{m.role === "user" ? "You" : "Assistant"}</strong>
-              <p>{m.body}</p>
-            </div>
-          ))}
-        </>
-      )}
-      {path &&
-        write &&
-        (tasks && !links.length ? (
-          <p>Create a project first.</p>
-        ) : (
-          <form
-            key={tab + (editing?.id || "")}
-            className="card stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              void run(() => save(form));
-            }}
-          >
-            {chat ? (
-              <label>
-                Message
-                <textarea name="message" required maxLength={4000} />
-              </label>
-            ) : docs ? (
-              <label>
-                Upload UTF-8 text or CSV, up to 5 MB
-                <input required type="file" name="file" accept=".txt,.csv" />
-              </label>
-            ) : (
-              <label>
-                {research
-                  ? "Search Crossref by title"
-                  : finance
-                    ? "Description"
-                    : "Title"}
-                <input
-                  name="title"
-                  defaultValue={editing?.title || editing?.description}
-                  required
-                  maxLength={200}
-                />
-              </label>
-            )}
-            {tasks && (
-              <label>
-                Project
-                <select name="project">
-                  {links.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {finance && !editing && links.length > 0 && (
-              <label>
-                Account
-                <select name="account">
-                  {links.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name} ({l.currency})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {finance && (
-              <label>
-                Amount (
-                {editing
-                  ? links.find((l) => l.id === editing.account_id)?.currency ||
-                    "account currency"
-                  : links.length
-                    ? "account currency"
-                    : "INR"}
-                , negative for expenses)
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  name="amount"
-                  defaultValue={editing?.amount}
-                />
-              </label>
-            )}
-            {plan && (
-              <>
-                <label>
-                  Business idea or plan
-                  <textarea
-                    aria-label="Business idea or plan"
-                    required
-                    value={draft}
-                    onChange={(e) => type(e.target.value)}
-                  />
-                </label>
-                {local && (
-                  <button
-                    disabled={busy || !draft.trim()}
-                    type="button"
-                    className="soft"
-                    onClick={() =>
-                      run(async () => {
-                        type(
-                          (
-                            await create("/business-plans/draft", {
-                              idea: draft,
-                            })
-                          ).body!,
-                        );
-                      })
-                    }
-                  >
-                    Draft with local AI
-                  </button>
-                )}
-              </>
-            )}
-            {tab === "Reports" && (
-              <label>
-                Report text
-                <textarea required name="body" />
-              </label>
-            )}
-            {research && (
-              <small>
-                Only the search phrase goes to Crossref. Matching citations are
-                saved in this workspace.
-              </small>
-            )}
-            <div className="flex">
-              <button className="primary" disabled={busy}>
-                {chat
-                  ? "Send"
-                  : editing
-                    ? "Save changes"
-                    : docs
-                      ? "Upload"
-                      : research
-                        ? "Search and save"
-                        : "Save"}
-              </button>
-              {editing && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    edit(undefined);
-                    type("");
-                  }}
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-          </form>
-        ))}
-      {path && !busy && !rows.length && <p>No saved records on this page.</p>}
-      {rows.map((r) => (
-        <section className="card stack" key={r.id}>
           <div className="between">
-            <h3>{r.title || r.description || r.file_name || r.name}</h3>
-            <strong>{r.status || r.upload_status || r.amount}</strong>
-          </div>
-          {finance && (
-            <small>{links.find((l) => l.id === r.account_id)?.currency}</small>
-          )}
-          {plan &&
-            r.sections?.map((section, i) => (
-              <details key={i}>
-                <summary>{section.title}</summary>
-                <p className="result">{section.body}</p>
-              </details>
-            ))}
-          {r.body && <p className="result">{r.body}</p>}
-          <div className="flex">
-            {chat && (
-              <button disabled={busy} onClick={() => run(() => read(r.id))}>
-                Open conversation
-              </button>
-            )}
-            {write && (plan || finance || tab === "Projects") && (
+            <h2>{tab}</h2>
+            {chat && thread && (
               <button
                 disabled={busy}
                 onClick={() => {
-                  edit(r);
-                  type(r.sections?.[0]?.body || "");
-                  window.scrollTo(0, 0);
+                  open("");
+                  history([]);
                 }}
               >
-                Edit
+                <Plus />
+                New conversation
               </button>
             )}
-            {write && tasks && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await call(path + "/" + r.id, {
-                      method: "PATCH",
-                      body: { status: r.status === "done" ? "todo" : "done" },
-                    });
-                    await load();
-                  })
-                }
+          </div>
+          {busy && (
+            <div role="status" className="flex">
+              {chat && <AIOrb state={partial ? "streaming" : "thinking"} />}{" "}
+              {partial || "Working…"}
+              {streaming && (
+                <button onClick={() => controller.current?.abort()}>
+                  Stop
+                </button>
+              )}
+            </div>
+          )}
+          {error && (
+            <p role="alert">
+              {error}
+              <button disabled={busy} onClick={() => run(load)}>
+                Reload
+              </button>
+            </p>
+          )}
+          {message && <p className="card result">{message}</p>}
+          {tab === "Overview" && overview && (
+            <div className="cloud-metrics">
+              {[
+                ["Projects", overview.projects],
+                ["Tasks", overview.tasks],
+                ["Completed", overview.completed],
+                ...(overview.balances || []).flatMap((b) => [
+                  ["Revenue", b.currency + " " + b.revenue],
+                  ["Expenses", b.currency + " " + b.expenses],
+                  ["Net", b.currency + " " + b.net],
+                ]),
+              ].map(([k, v], i) => (
+                <section className="card" key={i}>
+                  <small>{k}</small>
+                  <h2>{v}</h2>
+                </section>
+              ))}
+            </div>
+          )}
+          {chat && (
+            <>
+              <p>
+                {local
+                  ? "Local AI · Recent messages and workspace counts are used."
+                  : "Workspace queries · Ask for projects or open tasks."}
+              </p>
+              {messages.map((m, i) => (
+                <div className="card result" key={i}>
+                  <strong>{m.role === "user" ? "You" : "Assistant"}</strong>
+                  <p>{m.body}</p>
+                </div>
+              ))}
+            </>
+          )}
+          {path &&
+            write &&
+            (tasks && !links.length ? (
+              <p>Create a project first.</p>
+            ) : (
+              <form
+                key={tab + (editing?.id || "")}
+                className="card stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  void run(() => save(form));
+                }}
               >
-                {r.status === "done" ? "Reopen" : "Mark done"}
-              </button>
-            )}
-            {(research || plan || tab === "Reports") && (
-              <button disabled={busy} onClick={() => run(() => download(r.id))}>
-                <Download />
-                Export
-              </button>
-            )}
-            {docs && r.upload_status === "ready" && (
-              <>
-                {write && (
+                {chat ? (
+                  <label>
+                    Message
+                    <textarea name="message" required maxLength={4000} />
+                  </label>
+                ) : docs ? (
+                  <label>
+                    Upload UTF-8 text or CSV, up to 5 MB
+                    <input
+                      required
+                      type="file"
+                      name="file"
+                      accept=".txt,.csv"
+                    />
+                  </label>
+                ) : (
+                  <label>
+                    {finance ? "Description" : "Title"}
+                    <input
+                      name="title"
+                      defaultValue={editing?.title || editing?.description}
+                      required
+                      maxLength={200}
+                    />
+                  </label>
+                )}
+                {tasks && (
+                  <label>
+                    Project
+                    <select name="project">
+                      {links.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {finance && !editing && links.length > 0 && (
+                  <label>
+                    Account
+                    <select name="account">
+                      {links.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name} ({l.currency})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {finance && (
+                  <label>
+                    Amount (
+                    {editing
+                      ? links.find((l) => l.id === editing.account_id)
+                          ?.currency || "account currency"
+                      : links.length
+                        ? "account currency"
+                        : "INR"}
+                    , negative for expenses)
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      name="amount"
+                      defaultValue={editing?.amount}
+                    />
+                  </label>
+                )}
+                {plan && (
+                  <>
+                    <label>
+                      Business idea or plan
+                      <textarea
+                        aria-label="Business idea or plan"
+                        required
+                        value={draft}
+                        onChange={(e) => type(e.target.value)}
+                      />
+                    </label>
+                    {local && (
+                      <button
+                        disabled={busy || !draft.trim()}
+                        type="button"
+                        className="soft"
+                        onClick={() =>
+                          run(async () => {
+                            type(
+                              (
+                                await create("/business-plans/draft", {
+                                  idea: draft,
+                                })
+                              ).body!,
+                            );
+                          })
+                        }
+                      >
+                        Draft with local AI
+                      </button>
+                    )}
+                  </>
+                )}
+                {tab === "Reports" && (
+                  <label>
+                    Report text
+                    <textarea required name="body" />
+                  </label>
+                )}
+                <div className="flex">
+                  <button className="primary" disabled={busy}>
+                    {chat
+                      ? "Send"
+                      : editing
+                        ? "Save changes"
+                        : docs
+                          ? "Upload"
+                          : "Save"}
+                  </button>
+                  {editing && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        edit(undefined);
+                        type("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </form>
+            ))}
+          {path && !busy && !rows.length && (
+            <p>No saved records on this page.</p>
+          )}
+          {rows.map((r) => (
+            <section className="card stack" key={r.id}>
+              <div className="between">
+                <h3>{r.title || r.description || r.file_name || r.name}</h3>
+                <strong>{r.status || r.upload_status || r.amount}</strong>
+              </div>
+              {finance && (
+                <small>
+                  {links.find((l) => l.id === r.account_id)?.currency}
+                </small>
+              )}
+              {plan &&
+                r.sections?.map((section, i) => (
+                  <details key={i}>
+                    <summary>{section.title}</summary>
+                    <p className="result">{section.body}</p>
+                  </details>
+                ))}
+              {r.body && <p className="result">{r.body}</p>}
+              <div className="flex">
+                {chat && (
+                  <button disabled={busy} onClick={() => run(() => read(r.id))}>
+                    Open conversation
+                  </button>
+                )}
+                {write && (plan || finance || tab === "Projects") && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      edit(r);
+                      type(r.sections?.[0]?.body || "");
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    Edit
+                  </button>
+                )}
+                {write && tasks && (
                   <button
                     disabled={busy}
                     onClick={() =>
                       run(async () => {
-                        const res = await call<{
-                          result: Parameters<typeof describeAnalysis>[0];
-                        }>(
-                          path + "/" + r.id + (local ? "/summary" : "/analyse"),
-                          { method: "POST" },
-                        );
-                        show(describeAnalysis(res.result));
+                        await call(path + "/" + r.id, {
+                          method: "PATCH",
+                          body: {
+                            status: r.status === "done" ? "todo" : "done",
+                          },
+                        });
+                        await load();
                       })
                     }
                   >
-                    {local ? "Summarize locally" : "Analyse text"}
+                    {r.status === "done" ? "Reopen" : "Mark done"}
                   </button>
                 )}
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const res = await call<{
-                        result: Parameters<typeof describeAnalysis>[0];
-                      }>(path + "/" + r.id + "/analysis");
-                      show(describeAnalysis(res.result));
-                    })
-                  }
-                >
-                  View result
-                </button>
-              </>
-            )}
-            {write && !research && tab !== "Reports" && (
+                {(plan || tab === "Reports") && (
+                  <button
+                    disabled={busy}
+                    onClick={() => run(() => download(r.id))}
+                  >
+                    <Download />
+                    Export
+                  </button>
+                )}
+                {docs && r.upload_status === "ready" && (
+                  <>
+                    {write && (
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          run(async () => {
+                            const res = await call<{
+                              result: Parameters<typeof describeAnalysis>[0];
+                            }>(
+                              path +
+                                "/" +
+                                r.id +
+                                (local ? "/summary" : "/analyse"),
+                              { method: "POST" },
+                            );
+                            show(describeAnalysis(res.result));
+                          })
+                        }
+                      >
+                        {local ? "Summarize locally" : "Analyse text"}
+                      </button>
+                    )}
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          const res = await call<{
+                            result: Parameters<typeof describeAnalysis>[0];
+                          }>(path + "/" + r.id + "/analysis");
+                          show(describeAnalysis(res.result));
+                        })
+                      }
+                    >
+                      View result
+                    </button>
+                  </>
+                )}
+                {write && tab !== "Reports" && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm("Remove this record from the workspace?"))
+                        void run(async () => {
+                          await call(path + "/" + r.id, { method: "DELETE" });
+                          if (thread === r.id) {
+                            open("");
+                            history([]);
+                          }
+                          if (editing?.id === r.id) {
+                            edit(undefined);
+                            type("");
+                          }
+                          await load();
+                        });
+                    }}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            </section>
+          ))}
+          {(offset > 0 || more) && (
+            <div className="flex">
               <button
-                disabled={busy}
-                onClick={() => {
-                  if (confirm("Remove this record from the workspace?"))
-                    void run(async () => {
-                      await call(path + "/" + r.id, { method: "DELETE" });
-                      if (thread === r.id) {
-                        open("");
-                        history([]);
-                      }
-                      if (editing?.id === r.id) {
-                        edit(undefined);
-                        type("");
-                      }
-                      await load();
-                    });
-                }}
+                disabled={!offset || busy}
+                onClick={() => page(offset - 25)}
               >
-                Delete
+                <ArrowLeft />
+                Previous
               </button>
-            )}
-          </div>
-        </section>
-      ))}
-      {(offset > 0 || more) && (
-        <div className="flex">
-          <button disabled={!offset || busy} onClick={() => page(offset - 25)}>
-            <ArrowLeft />
-            Previous
-          </button>
-          <button disabled={!more || busy} onClick={() => page(offset + 25)}>
-            Next
-          </button>
-        </div>
+              <button
+                disabled={!more || busy}
+                onClick={() => page(offset + 25)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

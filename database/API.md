@@ -2,7 +2,7 @@
 
 [OpenAPI contract](openapi.json) · [Database setup](README.md) · [Schema diagrams](SCHEMA.md) · [Browser adapter](../src/api/v1.ts)
 
-The Python service exposes 69 operations under /api/v1 and a separate process health endpoint. The React site uses this service at /connected with Supabase sessions. Existing Express and MongoDB accounts and records remain separate. A MongoDB cookie cannot authenticate a Supabase request. See [Phase 6 startup and verification](../PHASE6.md).
+The Python service exposes 91 operations under /api/v1 and a separate process health endpoint. The React site uses this service at /connected with Supabase sessions. Existing Express and MongoDB accounts and records remain separate. A MongoDB cookie cannot authenticate a Supabase request. See [Phase 6 startup and verification](../PHASE6.md).
 
 ## Connected workspace additions
 
@@ -18,7 +18,7 @@ These model operations require an installed local Ollama model selected with LOC
 
 ## Start locally
 
-Run from the database directory with Python 3.12. Use a dedicated development PostgreSQL database or Supabase staging project. Follow [database setup](README.md) to provision the migration login, the restricted runtime login and the private bucket. For an existing Phase 3 installation, back up the database and review revision 0003_api before upgrading. Alembic runs forward without dropping tables.
+Run from the database directory with Python 3.12. Use a dedicated development PostgreSQL database or Supabase staging project. Follow [database setup](README.md) to provision the migration login, the restricted runtime login and the private bucket. For an existing Phase 3 installation, back up the database and review revisions 0003_api and 0004_intelligence before upgrading. Alembic runs forward without dropping tables.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -32,7 +32,7 @@ python -m alembic check
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-The SQL preview above displays only the Phase 4 changes. Use `python -m alembic upgrade head --sql` to review a fresh install. Never use a privileged owner URL as the API login. Inject settings through separate process environments. Avoid loading the migration or provisioning secrets into the web process.
+The SQL preview above displays the revisions following 0002_vector. Use `python -m alembic upgrade head --sql` to review a fresh install. Never use a privileged owner URL as the API login. Inject settings through separate process environments. Avoid loading the migration or provisioning secrets into the web process.
 
 | Variable | Purpose |
 | --- | --- |
@@ -43,6 +43,8 @@ The SQL preview above displays only the Phase 4 changes. Use `python -m alembic 
 | SUPABASE_SECRET_KEY | One-time private bucket provisioning only |
 | FRONTEND_ORIGIN | Optional exact browser origin such as http://127.0.0.1:3000. Otherwise use a same-origin proxy |
 | REDIS_URL | Optional private Redis connection for the distributed rate limiter. Without it the service uses PostgreSQL |
+| RESEARCH_PROVIDER | Default search index, `crossref` or `searxng` |
+| SEARXNG_URL | Optional operator-controlled web search origin with JSON enabled |
 | LOCAL_CHAT_MODEL | Optional installed Ollama model on loopback port 11434. Omit for built-in task and project queries |
 
 Visit [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](http://127.0.0.1:8000/redoc) or [the running schema](http://127.0.0.1:8000/openapi.json). GET /health reports process availability and whether the database engine is configured. It does not test external services. With no settings, documentation is available and protected requests fail closed.
@@ -64,7 +66,8 @@ All paths below are relative to /api/v1. Use the interactive contract for field 
 | Identity | GET /auth/me, POST /auth/profile, POST /auth/logout |
 | Workspaces | GET and POST /workspaces, GET and PATCH /workspaces/{workspace_id}, POST /workspaces/{workspace_id}/members |
 | Assistant | POST /assistant/chat, GET and POST /assistant/conversations, GET and DELETE /assistant/conversations/{id}. Chats are private to the author |
-| Research | GET and POST /research, GET /research/{id}, POST /research/{id}/export |
+| Research | GET and POST /research, sessions, follow-ups, queries, source editing, analysis and exports. See [module contract](INTELLIGENCE.md#api) |
+| Competitors | GET and POST /competitors, profile editing, snapshots, saved comparisons and exports. See [module contract](INTELLIGENCE.md#api) |
 | Business planning | GET and POST /business-profiles and /business-plans, GET, PATCH and DELETE /business-plans/{id} |
 | Finance | GET and POST /finance/accounts and /finance/transactions, GET /finance/summary, PATCH and DELETE /finance/transactions/{id} |
 | Projects and tasks | GET and POST /projects and /tasks, PATCH and DELETE /projects/{id} and /tasks/{id} |
@@ -72,7 +75,7 @@ All paths below are relative to /api/v1. Use the interactive contract for field 
 | Analytics | GET /analytics/overview, /analytics/revenue, /analytics/expenses and /analytics/projects |
 | Marketing | GET and POST /marketing/campaigns and /marketing/content, PATCH /marketing/content/{id} |
 | Reports | GET and POST /reports, GET /reports/{id} and /reports/{id}/export |
-| Additional reads | GET /competitors, /forecasting/runs, /automation/workflows, /decision-advisor/priorities, /integrations and /billing |
+| Additional reads | GET /forecasting/runs, /automation/workflows, /decision-advisor/priorities, /integrations and /billing |
 
 ## Example session
 
@@ -114,7 +117,7 @@ Example access denial (403)
 
 - Use Content-Length on writes. The server limits ordinary requests to 2 MB and upload envelopes to 5.2 MB. Match these limits at the reverse proxy. Responses include X-Request-ID. Invalid fields produce 422, unknown records 404, conflicts 409 and oversized requests 413.
 - User, project and workspace identifiers are validated. A project archive hides its tasks. Task deletion is restricted if related records exist. Conversations and plans are archived. Financial amounts are signed decimals. PATCH voids the old entry and returns a replacement with a new ID. DELETE voids an entry. Totals remain separate by currency and monthly reports use UTC.
-- The default assistant supports project lists and prioritized tasks. General model responses require the optional local service. Research accepts a query and 1–12 supplied sources with title, URL and excerpt. It compiles a cited brief without fetching untrusted URLs. Exports are UTF-8 text. The additional module reads expose existing records, not payment processing, live web search or workflow execution.
+- The default assistant supports project lists and prioritized tasks. General model responses require the optional local service. Research accepts a query and 1–12 supplied sources with title, URL and excerpt. It compiles a cited brief without fetching untrusted URLs. Exports are UTF-8 text. Use the research session endpoints to search Crossref or an optional SearXNG server. The additional read-only routes expose existing records.
 - Chat, research and analysis share a limit of 12 requests per actor per minute. Redis enforces the limit when configured. Otherwise a PostgreSQL counter handles it across processes. Schedule periodic housekeeping of expired nonces in bizpilot_internal.requests with a maintenance login. The runtime role cannot directly read the table.
 - Upload multipart field file with matching text/plain (.txt) or text/csv (.csv). Only UTF-8 text up to 5,000,000 bytes is accepted. The Python service does not process PDF or binary files. Names are sanitized and discarded for storage addressing. Supabase uses a private UUID object path, the verified user token and disabled overwrite. Uploaded text is never evaluated. Metadata tracks pending, ready and failed uploads. Archive blocks user reads while retaining the private object. Reconcile stale pending uploads after outages.
 - Analysis counts words, lines and characters. Pass ?background=true to receive 202 and poll the analysis route. The job runs after commit in the web process with a fresh membership check, without putting tokens or file contents in Redis. Completed jobs are reused. After a process interruption resubmit pending jobs older than five minutes. This is not a durable distributed worker queue.

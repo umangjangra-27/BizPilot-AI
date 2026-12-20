@@ -2,7 +2,8 @@ from datetime import datetime
 from uuid import UUID
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Mapped, relationship
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Name, Position, Scoped, check, choices, ref
 
@@ -62,6 +63,7 @@ class SwotAnalysis(Scoped):
 class ResearchSession(Scoped):
     __tablename__ = "research_sessions"
     title: Mapped[Name]
+    archived_at: Mapped[datetime | None]
     business_id: Mapped[UUID | None]
     queries: Mapped[list["ResearchQuery"]] = relationship(viewonly=True)
     __table_args__ = (ref("business_id", "business_profiles"),)
@@ -71,7 +73,16 @@ class ResearchQuery(Scoped):
     __tablename__ = "research_queries"
     session_id: Mapped[UUID]
     query: Mapped[str]
-    __table_args__ = (ref("session_id", "research_sessions"),)
+    report_id: Mapped[UUID | None]
+    position: Mapped[Position] = mapped_column(server_default="0")
+    status: Mapped[str] = mapped_column(server_default="complete")
+    error: Mapped[str | None]
+    __table_args__ = (
+        ref("session_id", "research_sessions"),
+        ref("report_id", "research_reports"),
+        choices("status", "pending", "complete", "failed"),
+        sa.Index(None, "workspace_id", "report_id", "position"),
+    )
 
 
 class ResearchSource(Scoped):
@@ -80,6 +91,10 @@ class ResearchSource(Scoped):
     url: Mapped[str]
     title: Mapped[Name]
     retrieved_at: Mapped[datetime]
+    provider: Mapped[str] = mapped_column(server_default="manual")
+    excerpt: Mapped[str | None]
+    published: Mapped[str | None]
+    publisher: Mapped[str | None]
     __table_args__ = (ref("query_id", "research_queries"), check("http", "url ~ '^https?://'"))
 
 
@@ -88,6 +103,9 @@ class ResearchReport(Scoped):
     session_id: Mapped[UUID]
     title: Mapped[Name]
     body: Mapped[str]
+    filters: Mapped[dict | None]
+    analysis: Mapped[dict | None]
+    notes: Mapped[str | None]
     __table_args__ = (ref("session_id", "research_sessions"),)
 
 
@@ -96,8 +114,17 @@ class CompetitorProfile(Scoped):
     business_id: Mapped[UUID]
     name: Mapped[Name]
     website: Mapped[str | None]
+    industry: Mapped[str | None]
+    audience: Mapped[str | None]
+    positioning: Mapped[str | None]
+    business_model: Mapped[str | None]
+    source_id: Mapped[UUID | None]
+    archived_at: Mapped[datetime | None]
+    products: Mapped[list["CompetitorProduct"]] = relationship(
+        viewonly=True, order_by="CompetitorProduct.position"
+    )
     snapshots: Mapped[list["CompetitorSnapshot"]] = relationship(viewonly=True)
-    __table_args__ = (ref("business_id", "business_profiles"),)
+    __table_args__ = (ref("business_id", "business_profiles"), ref("source_id", "research_sources"))
 
 
 class CompetitorSnapshot(Scoped):
@@ -105,7 +132,46 @@ class CompetitorSnapshot(Scoped):
     competitor_id: Mapped[UUID]
     captured_at: Mapped[datetime]
     findings: Mapped[dict]
+    report_id: Mapped[UUID | None]
     __table_args__ = (
         ref("competitor_id", "competitor_profiles"),
+        ref("report_id", "research_reports"),
         sa.Index(None, "workspace_id", "competitor_id", "captured_at"),
+    )
+
+
+class CompetitorProduct(Scoped):
+    __tablename__ = "competitor_products"
+    competitor_id: Mapped[UUID]
+    name: Mapped[Name]
+    position: Mapped[Position]
+    features: Mapped[list[str]] = mapped_column(ARRAY(sa.Text()))
+    pricing: Mapped[str | None]
+    source_id: Mapped[UUID | None]
+    __table_args__ = (
+        ref("competitor_id", "competitor_profiles"),
+        ref("source_id", "research_sources"),
+        sa.UniqueConstraint("workspace_id", "competitor_id", "position"),
+    )
+
+
+class CompetitorComparison(Scoped):
+    __tablename__ = "competitor_comparisons"
+    title: Mapped[Name]
+    observations: Mapped[dict]
+    entries: Mapped[list["ComparisonEntry"]] = relationship(
+        viewonly=True, order_by="ComparisonEntry.position"
+    )
+
+
+class ComparisonEntry(Scoped):
+    __tablename__ = "comparison_entries"
+    comparison_id: Mapped[UUID]
+    competitor_id: Mapped[UUID]
+    position: Mapped[Position]
+    profile: Mapped[dict]
+    __table_args__ = (
+        ref("comparison_id", "competitor_comparisons"),
+        ref("competitor_id", "competitor_profiles"),
+        sa.UniqueConstraint("workspace_id", "comparison_id", "competitor_id"),
     )

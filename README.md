@@ -82,7 +82,9 @@ The repository contains three ways to run BizPilot. Each has its own identity an
 ### AI and research
 
 - The main app includes a server-side Gemini integration. A request can include the business name, prompt, conversation history, selected files and up to 100 recent project, task and finance records. Review what you share and check generated text before using it.
-- The connected workspace supports local Ollama inference for chat, business plan drafts and document summaries. Its Crossref search saves a bibliography of up to three publications. Readers still need to evaluate whether the sources support a claim. This version accepts UTF-8 TXT and CSV documents up to 5 MB.
+- [Smart Research](http://127.0.0.1:3000/connected#research) saves multi-query searches, publication links, source excerpts, notes and follow-ups. Search Crossref publications or connect a SearXNG web index. Local AI selects cited passages for the executive summary and flags possible opportunities and risks. Check each passage against the original source.
+- [Competitor Intelligence](http://127.0.0.1:3000/connected#competitors) compares two to six companies, links prices to evidence and saves dated SWOT snapshots after manual searches. The [setup and verification guide](database/INTELLIGENCE.md) explains provider choices, workspace permissions, exports and limitations.
+- The connected workspace also supports local Ollama inference for chat, business plan drafts and document summaries. It accepts UTF-8 TXT and CSV documents up to 5 MB.
 - The private hosted edition has AI generation, shared teams, outbound email and payments disabled. It starts with an empty personal workspace.
 
 ## Configuration
@@ -109,7 +111,9 @@ python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --no-access-log
 
 ## Testing
 
-### Results from the local verification run
+See [research and competitor checks](database/INTELLIGENCE.md#verification) for the current module results.
+
+### Earlier local verification run
 
 These results cover application revision [`ab59bec`](https://github.com/umangjangra-27/BizPilot-AI/commit/ab59bec494c6308b3cfedd75581b181c436bf883). The browser checks used Chrome with Playwright. Database tests ran against temporary local databases.
 

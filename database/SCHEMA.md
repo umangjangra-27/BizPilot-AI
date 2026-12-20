@@ -62,21 +62,31 @@ erDiagram
 
 | Model | Table | Domain columns (optional marked with ?) |
 | --- | --- | --- |
-| ResearchSession | research_sessions | title, business_id? |
-| ResearchQuery | research_queries | session_id, query |
-| ResearchSource | research_sources | query_id, url, title, retrieved_at |
-| ResearchReport | research_reports | session_id, title, body |
-| CompetitorProfile | competitor_profiles | business_id, name, website? |
-| CompetitorSnapshot | competitor_snapshots | competitor_id, captured_at, findings |
+| ResearchSession | research_sessions | title, archived_at?, business_id? |
+| ResearchQuery | research_queries | session_id, query, report_id?, position, status, error? |
+| ResearchSource | research_sources | query_id, url, title, retrieved_at, provider, excerpt?, published?, publisher? |
+| ResearchReport | research_reports | session_id, title, body, filters?, analysis?, notes? |
+| CompetitorProfile | competitor_profiles | business_id, name, website?, industry?, audience?, positioning?, business_model?, source_id?, archived_at? |
+| CompetitorProduct | competitor_products | competitor_id, name, position, features, pricing?, source_id? |
+| CompetitorSnapshot | competitor_snapshots | competitor_id, captured_at, findings, report_id? |
+| CompetitorComparison | competitor_comparisons | title, observations |
+| ComparisonEntry | comparison_entries | comparison_id, competitor_id, position, profile |
 
 ~~~mermaid
 erDiagram
   business_profiles |o--o{ research_sessions : "business_id"
+  research_reports |o--o{ research_queries : "report_id"
   research_sessions ||--o{ research_queries : "session_id"
   research_queries ||--o{ research_sources : "query_id"
   research_sessions ||--o{ research_reports : "session_id"
   business_profiles ||--o{ competitor_profiles : "business_id"
+  research_sources |o--o{ competitor_profiles : "source_id"
+  competitor_profiles ||--o{ competitor_products : "competitor_id"
+  research_sources |o--o{ competitor_products : "source_id"
   competitor_profiles ||--o{ competitor_snapshots : "competitor_id"
+  research_reports |o--o{ competitor_snapshots : "report_id"
+  competitor_comparisons ||--o{ comparison_entries : "comparison_id"
+  competitor_profiles ||--o{ comparison_entries : "competitor_id"
 ~~~
 
 ## Analytics

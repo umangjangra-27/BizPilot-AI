@@ -55,12 +55,30 @@ def test_connected(cluster, monkeypatch):
             "SUPABASE_URL": "https://auth.example.invalid",
             "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_isolatedtest",
             "FASTAPI_ORIGIN": origin,
+            "RESEARCH_PROVIDER": "crossref",
+            "SEARXNG_URL": origin,
             "LOCAL_CHAT_MODEL": "qwen2.5:3b",
             "FRONTEND_ORIGIN": web,
         }.items():
             monkeypatch.setenv(key, value)
         engine = runtime_engine()
         app = create_app(engine, httpx.MockTransport(provider))
+
+        # Exercise a controlled web search response alongside the real public DOI check.
+        @app.get("/search")
+        async def search_fixture(q: str, format: str):
+            assert "Studio" in q and format == "json"
+            return {
+                "results": [
+                    {
+                        "title": "North Studio plans",
+                        "url": "https://north.example/pricing",
+                        "content": "North Studio offers search and calendar features for $25 per month.",
+                        "publishedDate": "2025-03-18",
+                    }
+                ]
+            }
+
         server = uvicorn.Server(uvicorn.Config(app, log_level="warning", access_log=False))
         thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
         thread.start()
@@ -129,7 +147,22 @@ def test_connected(cluster, monkeypatch):
                     ).fetchone()[0]
                     == 0
                 )
-                for (doi,) in c.execute("SELECT url FROM bizpilot.research_sources"):
+                assert c.execute("SELECT count(*) FROM bizpilot.comparison_entries").fetchone()[0] == 2
+                assert (
+                    c.execute(
+                        "SELECT count(*) FROM bizpilot.research_reports WHERE analysis IS NOT NULL AND notes IS NOT NULL"
+                    ).fetchone()[0]
+                    == 1
+                )
+                assert (
+                    c.execute(
+                        "SELECT count(*) FROM bizpilot.competitor_snapshots WHERE findings->'analysis'->'summary' IS NOT NULL"
+                    ).fetchone()[0]
+                    == 1
+                )
+                for (doi,) in c.execute(
+                    "SELECT url FROM bizpilot.research_sources WHERE provider='crossref'"
+                ):
                     assert doi.startswith("https://doi.org/10.")
                     r = httpx.get(
                         "https://api.crossref.org/works/" + doi.split("doi.org/")[1], timeout=20

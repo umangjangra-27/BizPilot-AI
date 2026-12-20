@@ -29,5 +29,5 @@ def test_forward_only(db):
         command.downgrade(cfg, "0001_core")
     with psycopg.connect(url) as conn:
         assert (
-            conn.execute("SELECT version_num FROM bizpilot.alembic_version").fetchone()[0] == "0003_api"
+            conn.execute("SELECT version_num FROM bizpilot.alembic_version").fetchone()[0] == "0004_intelligence"
         )

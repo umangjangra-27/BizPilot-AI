@@ -2,9 +2,7 @@
 
 import asyncio
 import json
-import os
 from datetime import UTC, datetime
-from urllib.parse import quote
 from uuid import UUID
 
 import httpx
@@ -19,42 +17,17 @@ from bizdb.models.business import BusinessPlan
 from bizdb.models.identity import Workspace
 
 from ..dependencies import Context, Read, Throttle, Write, engine
+from ..intelligence import Filters
 from ..repository import create, get
-from ..schemas import Analysis, Body, ChatIn, Model, ReportIn, ResearchIn, ResearchOut, Source, Title
+from ..schemas import Analysis, Body, ChatIn, Model, ReportIn, ResearchIn, ResearchOut, Title
 from ..services.analytics import counts
+from ..services.discovery import retrieve
 from ..services.documents import validate
+from ..services.inference import generate, model
 from ..services.integrations import supabase
 from .research import save_sources
 
 router = APIRouter(tags=["Connected workspace"])
-
-
-def model():
-    name = os.getenv("LOCAL_CHAT_MODEL")
-    if not name:
-        raise HTTPException(503, "No local model is configured")
-    return name
-
-
-def generate(system, content):
-    payload = {
-        "model": model(),
-        "stream": False,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
-        "options": {"num_predict": 360, "temperature": 0.2},
-    }
-    try:
-        r = httpx.post("http://127.0.0.1:11434/api/chat", json=payload, timeout=85, trust_env=False)
-        r.raise_for_status()
-        result = r.json()
-        if not result.get("done") or result.get("done_reason") == "length":
-            raise ValueError()
-        body = result["message"]["content"].strip()
-        if not body or len(body) > 50000:
-            raise ValueError()
-        return body
-    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
-        raise HTTPException(502, "The local model did not return a complete draft") from None
 
 
 class Idea(Model):
@@ -118,35 +91,12 @@ def summarize(id: UUID, c: Write, request: Request) -> Analysis:
 @router.post("/research/search", status_code=201, dependencies=[Throttle])
 def search(c: Write, data: Title) -> ResearchOut:
     """Only the title query is sent to the public Crossref index."""
-    try:
-        r = httpx.get(
-            "https://api.crossref.org/works",
-            params={"query.title": data.title, "rows": 3, "select": "title,DOI,publisher,published"},
-            timeout=15,
-        )
-        r.raise_for_status()
-        sources = []
-        seen = set()
-        for hit in r.json()["message"]["items"]:
-            doi = hit.get("DOI", "")
-            if not doi.startswith("10.") or doi in seen or "/" not in doi or not hit.get("title"):
-                continue
-            seen.add(doi)
-            publisher = hit.get("publisher", "Publisher unavailable")
-            year = hit.get("published", {}).get("date-parts", [["Year unavailable"]])[0][0]
-            sources.append(
-                Source(
-                    title=hit["title"][0][:200],
-                    url="https://doi.org/" + quote(doi, safe="/"),
-                    excerpt=f"{publisher} ({year}). DOI {doi}",
-                )
-            )
-        if not sources:
-            raise HTTPException(404, "No matching publications found")
-        brief = ResearchIn(query=data.title, sources=sources)
-    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, AttributeError):
-        raise HTTPException(502, "Publication search unavailable") from None
-    return save_sources(brief, c, heading="Crossref publication search")
+    hits = retrieve(data.title, Filters(provider="crossref"), legacy=True)
+    if not hits:
+        raise HTTPException(404, "No matching publications found")
+    return save_sources(
+        ResearchIn(query=data.title, sources=hits), c, "Crossref publication search", hits
+    )
 
 
 def event(**data):

@@ -3,7 +3,6 @@ import os
 from fastapi import APIRouter, Request
 from sqlalchemy import select
 
-from bizdb.models.business import CompetitorProfile
 from bizdb.models.finance import ForecastRun, SubscriptionRecord
 from bizdb.models.operations import Project, Task, Workflow
 
@@ -19,7 +18,7 @@ def integrations(request: Request, c: Read) -> ServiceStatus:
     return ServiceStatus(
         storage=bool(os.getenv("SUPABASE_URL")),
         assistant="local model" if os.getenv("LOCAL_CHAT_MODEL") else "workspace queries",
-        research="supplied sources",
+        research="Crossref and web" if os.getenv("SEARXNG_URL") else "Crossref",
         redis=request.app.state.redis is not None,
     )
 
@@ -27,11 +26,6 @@ def integrations(request: Request, c: Read) -> ServiceStatus:
 @router.get("/billing", tags=["billing"])
 def billing(c: Owner, p: Paging) -> Page[PlanStatus]:
     return collection(c, SubscriptionRecord, p)
-
-
-@router.get("/competitors", tags=["competitors"])
-def competitors(c: Read, p: Paging) -> Page[Named]:
-    return collection(c, CompetitorProfile, p)
 
 
 @router.get("/automation/workflows", tags=["automation"])

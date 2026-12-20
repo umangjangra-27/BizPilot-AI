@@ -814,6 +814,28 @@ export function Modules(props: Props & { page: string; seed: string }) {
         )}
       </div>
       {page === "Settings" && <Settings {...props} />}
+      {(page === "Smart Research" || page === "Competitors") && (
+        <a
+          className="card between"
+          href={
+            "/connected#" +
+            (page === "Competitors" ? "competitors" : "research")
+          }
+        >
+          <span>
+            <strong>
+              {page === "Competitors"
+                ? "Compare competitors and capture snapshots"
+                : "Search sources and build a cited report"}
+            </strong>
+            <br />
+            <small>
+              Open the connected workspace · Separate sign-in required
+            </small>
+          </span>
+          <ArrowRight />
+        </a>
+      )}
       {page === "Billing" && (
         <div className="card stack">
           <h3>{s.pro ? "Pro" : "Free"} plan</h3>

@@ -1,87 +1,172 @@
 # BizPilot AI
 
-[Open the private deployment](https://bizpilot-ai-workspace.orangedell65536.chatgpt.site) · [Deployment notes](HOSTING.md)
+BizPilot AI helps founders and small teams turn a business idea into a plan, break the plan into tasks, and track what the work costs. The dashboard brings together revenue, expenses, deadlines, and budget usage. You can use the core planning and finance tools without an AI service.
 
-| Directory | Application |
-| --- | --- |
-| Repository root | React website, Express API, MongoDB and local demo |
-| [database](database/) | FastAPI, PostgreSQL, Supabase integration, Alembic migrations and tests |
-| [hosted](hosted/) | Deployed ChatGPT sign-in variant, Cloudflare Worker, D1 schema and R2 storage |
+[Quick start](#quick-start) · [Features](#features) · [Architecture](#architecture) · [Testing](#testing) · [API reference](database/API.md) · [Deployment](#deployment)
 
-Each version uses its own data store. Environment examples contain configuration names and development defaults. Keep real credentials out of Git.
+![BizPilot AI demo dashboard showing revenue, expenses, net cash flow, a 30-day chart and upcoming tasks for the sample business Acme Studio](docs/dashboard.png)
 
-See [Phase 6 integration and QA](PHASE6.md) for the current verification results, startup commands and release blockers. The [connected workspace](http://127.0.0.1:3000/connected) is an opt-in Supabase and PostgreSQL path. Existing MongoDB accounts and demo workspaces remain separate.
+*The screenshot uses sample data. Anyone can run the demo locally. The [hosted workspace](https://bizpilot-ai-workspace.orangedell65536.chatgpt.site) is private to its owner.*
 
-A responsive business workspace using React, TypeScript, Express, Node.js and MongoDB. Express serves the API and the website from a single origin.
+## Quick start
 
-The [Phase 3 PostgreSQL data layer](database/README.md) runs separately from the website. See its [schema and ER diagram](database/SCHEMA.md) and [migration and test report](database/REPORT.md). The existing website continues to read and write MongoDB.
+Install **Node.js 24** with npm. If you downloaded the ZIP, extract it and open the folder containing `package.json` in VS Code. If you use Git, start by cloning the repository.
 
-[Phase 4 FastAPI setup and API reference](database/API.md) covers the versioned Python backend and [browser client](src/api/v1.ts). The existing cookie-based site and demo remain available during migration.
+```sh
+git clone https://github.com/umangjangra-27/BizPilot-AI.git
+cd BizPilot-AI
+```
 
-## Local website
-
-Use Node.js 24. Run the following from the project folder.
+Run these commands in the project root.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [BizPilot](http://127.0.0.1:3000). [Explore demo](http://127.0.0.1:3000/demo/overview) opens an in-memory example. Get started creates a real account and a private workspace. Sign in again with the same email and password.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). On first launch, the server can take a few minutes to download MongoDB into `.mongo/`. By default, it stores local records in `.data/` between restarts. You can supply your own development database through `MONGODB_URI`.
 
-On this Windows 10 workspace, local development uses MongoDB 7.0.14 in .mongo/mongod.exe with project-local Microsoft runtime libraries. On fresh installs without MONGODB_URI the local server downloads a MongoDB binary to .mongo on first launch and stores WiredTiger data in .data between restarts. The first download can take several minutes. Use a dedicated MongoDB URI instead for shared environments. Only run the local database on a trusted development computer.
+| Start here | What happens |
+| --- | --- |
+| [Explore demo](http://127.0.0.1:3000/demo/overview) | Browse sample records without signing in. Changes disappear when you refresh or exit. |
+| [Create a workspace](http://127.0.0.1:3000/signup) | Register a local account. Plans, tasks, transactions and files persist in MongoDB. |
+| [Sign in](http://127.0.0.1:3000/login) | Return to a saved workspace or switch to a workspace another owner shared with you. |
+| [Connected workspace](http://127.0.0.1:3000/connected) | Use the optional FastAPI and PostgreSQL service after completing the [separate setup](database/API.md). |
+
+### Try a product launch
+
+1. In the demo, open **Business Planner** and select **Summer launch plan**. Choose **Create task**, edit the title and save.
+2. Open **Tasks**, find the new task and move it to **Done**. Use **Ctrl+K** or **Cmd+K** to search for it again.
+3. In **Finance**, add a ₹500 expense dated today. Return to **Overview** and check that expenses increased by ₹500 and net cash flow fell by ₹500 for the same period.
+4. Open **Forecasting** and adjust the monthly growth assumptions. The six-month comparison changes while the recorded transactions stay intact.
+
+## Features
+
+| Area | What you can do in the main website |
+| --- | --- |
+| Overview and analytics | Compare revenue, expenses and net cash flow against the previous period. Review upcoming tasks, recent transactions and a rolling 30-day expense budget. |
+| Business planning | Write a plan, complete a SWOT analysis or Business Model Canvas, reopen sections for editing and export drafts as Markdown. |
+| Projects and tasks | Link tasks to projects, assign members, set deadlines and priorities, and filter the board. Removing a project keeps its tasks. |
+| Finance and reports | Record INR transactions, preview imports, filter the ledger, export matching rows as CSV and save a financial report. |
+| Research and decisions | Organize competitor profiles, research notes, options, evidence and risks. Review citations before relying on a generated report. |
+| Documents | Upload PDF, TXT or CSV files up to 5 MB each in a signed-in workspace. Download the original or select up to two files for analysis when available. |
+| Marketing and meetings | Draft campaigns, meeting notes and emails. Turn notes into tasks after review. Email drafts stay in the workspace. |
+| Assistant and automation | With a compatible provider, stream replies, reopen conversations and review generated drafts. Workflows run on demand. Scheduling and calendar sync are unavailable. |
+
+The interface supports light and dark themes, keyboard search, reduced motion, and a static fallback for the 3D scene. The notification bell shows task reminders and budget warnings inside the app.
+
+### Import transactions
+
+Choose **Finance → Import CSV**. Use the downloadable template or save this example as UTF-8 CSV. Each import accepts up to 500 rows and 1 MB.
+
+```csv
+Date,Title,Type,Amount,Notes
+2025-01-10,Website project,Revenue,15000.00,First milestone
+2025-01-12,Hosting,Expense,850.50,January invoice
+```
+
+Use `YYYY-MM-DD` dates and positive INR amounts with up to two decimal places. The importer skips rows that match an existing date, title, type, amount and notes. Use **Add entry** for legitimate identical transactions. After import, select **Custom dates** from January 10 through January 12, 2025. If these are the only two transactions in that period, **Net cash flow** will show **₹14,149.50**.
+
+## Architecture
+
+The repository contains three ways to run BizPilot. Each has its own identity and storage. Accounts and records do not sync between them.
+
+| Version | Interface and server | Identity and storage |
+| --- | --- | --- |
+| Main website | [React and TypeScript](src/) built with Vite. [Express](server.mjs) serves the site and `/api` routes. | HTTP-only session cookies and [MongoDB](db.mjs). The demo uses in-memory sample data. |
+| Connected workspace | [React client](src/connected.tsx) calling [FastAPI](database/api/) under `/api/v1`. | Supabase Auth and private Storage, PostgreSQL, SQLAlchemy, Alembic and optional pgvector. |
+| Private hosted edition | [Cloudflare Worker and React](hosted/) with a separate build. | ChatGPT sign-in, D1 for profiles and records, R2 for documents. |
+
+**Workspace access differs by version.** In the main app, an owner can add registered users in Settings. Members can edit shared records, including finances, files and conversations. Owners manage membership and workspace settings. The PostgreSQL service uses owner, admin, member and viewer roles with row-level security. Its private chats belong to individual users. See the [permission matrix](database/README.md) and [schema diagrams](database/SCHEMA.md).
+
+### AI and research
+
+- The main app includes a server-side Gemini integration. A request can include the business name, prompt, conversation history, selected files and up to 100 recent project, task and finance records. Review what you share and check generated text before using it.
+- The connected workspace supports local Ollama inference for chat, business plan drafts and document summaries. Its Crossref search saves a bibliography of up to three publications. Readers still need to evaluate whether the sources support a claim. This version accepts UTF-8 TXT and CSV documents up to 5 MB.
+- The private hosted edition has AI generation, shared teams, outbound email and payments disabled. It starts with an empty personal workspace.
 
 ## Configuration
 
-Copy .env.example to .env for server configuration. Keep it private. Restart after changes.
+The main app runs locally with its defaults. To change them, copy [`.env.example`](.env.example) to `.env` in the root and restart the server. Keep credentials out of Git. Any value prefixed with `VITE_` is visible to the browser.
 
-- MONGODB_URI selects your database. Include a database name.
-- GEMINI_API_KEY enables AI requests. GEMINI_MODEL defaults to gemini-3.6-flash. See the [model reference](https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash) and [Google Search grounding guide](https://ai.google.dev/gemini-api/docs/google-search). Confirm access, grounding terms and quota before enabling live use. Market and competitor reports require at least two linked search results. Review their claims manually.
-- Stripe subscriptions require APP_URL, STRIPE_SECRET_KEY, STRIPE_PRICE_ID for a recurring price and STRIPE_WEBHOOK_SECRET. Use test mode first. Configure the customer portal and route customer.subscription.created, updated and deleted events to POST /webhook. The plan label follows subscription status. Feature limits and paid entitlements are not enforced.
+| Setting | Purpose |
+| --- | --- |
+| `PORT`, `MONGODB_URI` | Web server port and optional MongoDB connection string including the database name. |
+| `VITE_API_BASE` | Browser API path, defaulting to `/api`. Use a same-origin proxy for cookie sessions. |
+| `APP_URL`, `SMTP_URL`, `MAIL_FROM` | Site origin, secure mail transport and verified sender for verification and password reset links. |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `FASTAPI_ORIGIN` | Optional connection settings for the Express site to serve the PostgreSQL workspace. |
 
-- SMTP_URL, MAIL_FROM and APP_URL enable verification and password reset email links. Verification is optional and requested from Settings. Links expire in 30 minutes. Resetting a password invalidates existing sessions.
-- VITE_API_BASE defaults to /api. Use a same-origin reverse proxy when hosting the API separately. Authentication uses the MERN server's HTTP-only cookie. No Supabase configuration is needed. Never put service keys in VITE variables.
+Verification and reset links expire after 30 minutes. Resetting a password revokes existing sessions. `npm run check:mail` checks the SMTP connection without sending email. It cannot confirm delivery to an inbox.
 
-## Email delivery
+For the **optional Python service**, follow the [database setup](database/README.md) and [FastAPI guide](database/API.md). Use Python 3.12 and PostgreSQL 16 or 17. The service reads its process environment, documented in [database/.env.example](database/.env.example). Keep the migration login separate from the restricted API login. Once configured, start FastAPI in a second terminal with the Python virtual environment activated.
 
-Store mail settings only in the server environment or the ignored root .env file. Use a verified sender address for MAIL_FROM. Set APP_URL to the HTTPS site origin without a path. Loopback HTTP is allowed in development. Use an SMTP URL like `smtps://USER:PASSWORD@smtp.example.invalid:465` for implicit TLS or `smtp://USER:PASSWORD@smtp.example.invalid:587` for STARTTLS. Percent-encode reserved characters in the username and password. The server refuses insecure remote connections and URL query overrides.
+```sh
+cd database
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
 
-Run `npm run check:mail` to verify the connection without sending a message. Restart the server after changing settings. This check cannot confirm sender authorization or inbox delivery. Run `npm run test:mail` for a self-contained loopback SMTP test using a disposable MongoDB database. It covers account verification, password recovery, one-time links, session revocation and rejected mail. If delivery fails the server discards the failed token and logs a generic message without exposing account existence.
+[Interactive API docs](http://127.0.0.1:8000/docs) · [OpenAPI contract](database/openapi.json) · [Migration report](database/REPORT.md)
 
-## Phase 2 website
+## Testing
 
-The landing page and /demo/overview are public. Sign in through /login to open /app/overview. All workspace tools have matching /demo and /app routes. React Router handles page navigation and the Express server provides deep links. The shared API client uses TanStack Query for workspace reads. The Three.js scene loads on demand with a static SVG alternative. Use the sun or moon in the header to switch themes.
+### Results from the local verification run
 
-The chat view streams newline-delimited JSON from POST /api/generate. Each complete turn is saved to MongoDB. Repeating a generation replaces the latest assistant response. Feedback stays in the current browser. Upload files to Documents, then select up to two in the chat attachment chooser. A stopped request may still use provider quota.
+These results cover application revision [`ab59bec`](https://github.com/umangjangra-27/BizPilot-AI/commit/ab59bec494c6308b3cfedd75581b181c436bf883). The browser checks used Chrome with Playwright. Database tests ran against temporary local databases.
 
-## Workspace guide
+| Check | Result | Coverage |
+| --- | --- | --- |
+| TypeScript and Vite | Passed | Type checking and production build |
+| Core Node.js tests | 4 passed | Sessions, email verification and recovery, workspace isolation, uploads, and membership revocation |
+| Demo and MongoDB browser suites | Both passed at 390, 820 and 1360 px | All 21 sidebar destinations, finance, tasks, SWOT editing, settings, mobile navigation and themes |
+| Customer workflow | Passed | Signup, sign-in, search, CSV validation and deduplication, reports, file download and deletion, workspace changes and revoked access |
+| FastAPI and PostgreSQL | 46 passed | PostgreSQL 16.2 with pgvector, Alembic migrations, role checks, row-level security, CRUD, rollback and service errors |
+| Performance and fallback checks | Passed | Theme persistence, unavailable connections, 3D fallback and a scan of built JavaScript for common credential patterns |
+| Private hosted edition | Build and smoke tests passed locally | Account isolation, file handling, CSV imports, saved settings, mobile tasks and demo navigation |
 
-1. Add revenue or expense entries in Finance. Set a rolling 30-day expense budget in Settings. Dashboard comparisons use the preceding period. Amounts use INR. Net cash flow is recorded revenue minus recorded expenses. Forecasting compounds a user-selected scenario from the last 30 days, separate from records.
-2. Create a project. Open a plan or meeting draft and use Create task, or review individual lines before creating a group of tasks. Edit a task to assign it, set a date or move it across the board.
-3. Add other registered accounts by email under Settings. Members have full shared editing access, including finance, AI conversations, files and reports. Only owners manage membership, workspace settings and subscriptions. Reload to see changes made by teammates.
-4. Generating sends the business name, request, up to 100 recent transaction, task and project records, current conversation context and selected files to Gemini. Avoid sensitive data. Upload PDFs, TXT or CSV files up to 5 MB each. Select up to two for analysis. Generated content may be inaccurate. Exports use Markdown or the uploaded original.
-5. Automation runs on demand, with draft review and manual retry from history. Email tools produce drafts. No messages are sent. Scheduling and calendar sync are not implemented.
+**Verification limits.** The hosted smoke test uses SQLite, in-memory files and test identities. The [integration report](PHASE6.md) describes an earlier connected run with local Qwen and live Crossref, using substitutes for Supabase Auth and Storage. Live Gemini, payment processing, production email delivery, hosted Supabase access controls and production load remain unverified.
 
-## Everyday work
+### Reproduce the website checks
 
-The setup checklist tracks plans, projects, tasks and transactions. Collapse it to hide the steps on this device. Use Quick add from Overview or press Ctrl+K (Cmd+K on macOS) to search page names, titles and notes. The notification bell opens upcoming and overdue tasks and budget warnings. These reminders appear inside the website only.
-
-Use the Finance period, type and text filters before exporting a CSV or preparing a report. Both use all matching rows across pages. Import a UTF-8 CSV with up to 500 entries and 1 MB. Use the template from Import CSV. Dates are YYYY-MM-DD, Type is Revenue or Expense and Amount is a positive INR number. Notes are optional. CSV entries matching date, title, type, amount and notes are skipped during import. Enter legitimate identical transactions separately with Add entry. Review the preview before confirming.
-
-## Verification
+Install Google Chrome for Playwright and run the following commands from the root after `npm ci`. Build first because the browser suites serve the compiled website.
 
 ```sh
 npm run build
-npm test
+npm run test:core
 npm run test:demo
 npm run test:browser
-npm run test:phase2
 npm run test:customer
+npm run test:performance
 ```
 
-The browser suites use installed Google Chrome through Playwright. Build first. Tests run against disposable databases, never MONGODB_URI. Research tests mock the external service. The Phase 2 suite exercises real Express and MongoDB routes with simulated Gemini and SMTP transports.
+For a narrower check, `npm run test:mail` runs the local SMTP tests. The root `npm test` command runs [tests.mjs](tests.mjs) only. It does not run the browser or Python suites.
 
-## Hosting
+### Reproduce the database checks
 
-Build the included Dockerfile or run npm ci, npm run build and npm start. Set NODE_ENV=production, MONGODB_URI and PORT on the host. Use HTTPS for secure cookies. Configure proxy trust for your actual ingress before scaling rate limits across clients. Back up MongoDB and configure SMTP, usage quotas, file scanning and operational monitoring before public launch. The local development server is not a public deployment.
+From the repository root on Windows, run the following in PowerShell. Set `PG_TEST_BIN` to the directory containing `initdb`, `pg_ctl` and `postgres` on your machine. The fixture starts its own loopback-only PostgreSQL server and ignores external database URLs.
+
+```powershell
+cd database
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+$env:PG_TEST_BIN = "C:\Program Files\PostgreSQL\16\bin"
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+See [database test setup](database/README.md#dedicated-tests) for the pgvector and fallback configurations. The optional [connected end-to-end test](database/tests/connected_live.py) runs separately and requires a local model and network access.
+
+### Reproduce the hosted checks
+
+Run these commands from the repository root. They build and test the hosted source locally without changing the deployed site.
+
+```sh
+npm --prefix hosted ci
+npm --prefix hosted run build
+npm --prefix hosted test
+```
+
+## Deployment
+
+The [Dockerfile](Dockerfile) packages the main React website and Express API. For production, set `NODE_ENV=production`, `PORT` and a managed `MONGODB_URI`. Serve the app over HTTPS for secure cookies. Deploy FastAPI separately if you need the connected workspace.
+
+The [private deployment](HOSTING.md) follows its own release process. Publishing a GitHub commit does not redeploy it. Before a public rollout, verify the intended authentication and storage setup, test backups and restores, add upload scanning, and complete the [release checks](PHASE6.md#configuration-and-release-blockers).
 

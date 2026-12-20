@@ -1,0 +1,151 @@
+"""Opt-in Chrome, local Ollama and Crossref test. No production credentials."""
+
+import os
+import socket
+import subprocess
+import threading
+import time
+from pathlib import Path
+from uuid import uuid4
+
+import httpx
+import psycopg
+import uvicorn
+from alembic import command
+from alembic.config import Config
+
+from api.main import create_app
+from bizdb.access import runtime_engine
+
+
+def test_connected(cluster, monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    url = cluster + "bizpilot_test"
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", url)
+    monkeypatch.setenv("DATABASE_URL", url.replace("postgres:", "test_api:"))
+    command.upgrade(Config(str(root / "alembic.ini")), "head")
+    with psycopg.connect(url) as c:
+        c.execute("GRANT bizpilot_app TO test_api")
+    uid = str(uuid4())
+    token = str(uuid4())
+    storage = {}
+
+    def provider(req):
+        if req.headers["authorization"] != "Bearer " + token:
+            return httpx.Response(401)
+        if req.url.path == "/auth/v1/user":
+            return httpx.Response(200, json={"id": uid})
+        if req.url.path == "/auth/v1/logout":
+            return httpx.Response(204)
+        if req.url.path.startswith("/storage/v1/object/"):
+            key = req.url.path.split("bizpilot-documents/")[1]
+            if req.method == "POST":
+                storage[key] = req.content
+            return httpx.Response(200, content=storage[key])
+        return httpx.Response(404)
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        ui_port = probe.getsockname()[1]
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        web = f"http://127.0.0.1:{ui_port}"
+        for key, value in {
+            "SUPABASE_URL": "https://auth.example.invalid",
+            "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_isolatedtest",
+            "FASTAPI_ORIGIN": origin,
+            "LOCAL_CHAT_MODEL": "qwen2.5:3b",
+            "FRONTEND_ORIGIN": web,
+        }.items():
+            monkeypatch.setenv(key, value)
+        engine = runtime_engine()
+        app = create_app(engine, httpx.MockTransport(provider))
+        server = uvicorn.Server(uvicorn.Config(app, log_level="warning", access_log=False))
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        try:
+            for _ in range(100):
+                if server.started:
+                    break
+                time.sleep(0.1)
+            assert server.started
+            headers = {
+                "Origin": web,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "authorization,x-workspace-id",
+            }
+            with httpx.Client(base_url=origin, trust_env=False) as client:
+                r = client.options("/api/v1/projects", headers=headers)
+                assert r.headers["access-control-allow-origin"] == web
+                r = client.options(
+                    "/api/v1/projects", headers={**headers, "Origin": "https://denied.invalid"}
+                )
+                assert "access-control-allow-origin" not in r.headers
+                assert (
+                    client.get(
+                        "/api/v1/auth/me", headers={"Authorization": "Bearer invalid.jwt.token"}
+                    ).status_code
+                    == 401
+                )
+            env = {
+                k: v
+                for k, v in os.environ.items()
+                if k
+                not in {
+                    "DATABASE_URL",
+                    "MIGRATION_DATABASE_URL",
+                    "MONGODB_URI",
+                    "SUPABASE_SECRET_KEY",
+                    "SMTP_URL",
+                    "GEMINI_API_KEY",
+                    "STRIPE_SECRET_KEY",
+                }
+            }
+            env.update(TEST_TOKEN=token, TEST_USER=uid, TEST_PORT=str(ui_port))
+            subprocess.run(
+                ["node", "connected-test.mjs"], env=env, cwd=root.parent, timeout=360, check=True
+            )
+            with psycopg.connect(url) as c:
+                for table in (
+                    "messages",
+                    "tasks",
+                    "financial_transactions",
+                    "business_plans",
+                    "document_analysis_jobs",
+                    "research_sources",
+                ):
+                    print(table, c.execute("SELECT count(*) FROM bizpilot." + table).fetchone()[0])
+                assert c.execute("SELECT count(*) FROM bizpilot.messages").fetchone()[0] == 4
+                assert (
+                    c.execute(
+                        "SELECT count(*) FROM bizpilot.documents WHERE archived_at IS NOT NULL"
+                    ).fetchone()[0]
+                    == 1
+                )
+                assert (
+                    c.execute(
+                        "SELECT count(*) FROM bizpilot.financial_transactions WHERE voided_at IS NULL"
+                    ).fetchone()[0]
+                    == 0
+                )
+                for (doi,) in c.execute("SELECT url FROM bizpilot.research_sources"):
+                    assert doi.startswith("https://doi.org/10.")
+                    r = httpx.get(
+                        "https://api.crossref.org/works/" + doi.split("doi.org/")[1], timeout=20
+                    )
+                    assert (
+                        r.status_code == 200
+                        and r.json()["message"]["DOI"].lower() == doi.split("doi.org/")[1].lower()
+                    )
+                    print("Verified", doi)
+                c.execute("ANALYZE bizpilot.tasks")
+                print(
+                    c.execute(
+                        "EXPLAIN ANALYZE SELECT id FROM bizpilot.tasks WHERE workspace_id=(SELECT id FROM bizpilot.workspaces LIMIT 1) ORDER BY created_at DESC LIMIT 25"
+                    ).fetchall()[-1]
+                )
+        finally:
+            server.should_exit = True
+            thread.join(8)
+            engine.dispose()

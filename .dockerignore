@@ -1,0 +1,10 @@
+node_modules
+.data
+.mongo
+.git
+.env*
+dist
+preview*
+*.log
+database
+hosted

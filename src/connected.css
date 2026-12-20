@@ -1,0 +1,103 @@
+.connected {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+}
+.connected header {
+  position: static;
+  background: var(--surface);
+  padding: 16px 5%;
+  border-bottom: 1px solid var(--line);
+}
+.connected main {
+  margin: auto;
+  width: min(1100px, 92vw);
+  padding: 22px 0 80px;
+}
+.connected .narrow {
+  max-width: min(460px, 92vw);
+  margin: 9vh auto;
+  padding: 28px;
+}
+.connected .card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 22px;
+  min-width: 0;
+}
+.connected label {
+  display: grid;
+  gap: 9px;
+  font-weight: 550;
+  min-width: 0;
+}
+.connected :is(input, select, textarea) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
+.connected textarea {
+  min-height: 110px;
+  line-height: 1.55;
+}
+.connected nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.connected button {
+  padding: 10px 13px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.connected .cloud-head {
+  margin-bottom: 20px;
+  gap: 10px;
+}
+.connected .cloud-head button:last-child {
+  margin-left: auto;
+}
+.connected :is(p, h2, h3, [role="status"]) {
+  overflow-wrap: anywhere;
+}
+.connected .result,
+.connected [role="status"] {
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.connected [role="status"] .ai-orb {
+  width: 44px;
+  flex: none;
+}
+.connected [role="alert"] {
+  color: var(--ink);
+  padding: 12px;
+  background: #cf623519;
+  border-left: 3px solid #cd6539;
+}
+.cloud-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 16px;
+}
+.cloud-metrics h2 {
+  margin-top: 12px;
+}
+@media (max-width: 600px) {
+  .connected .card {
+    padding: 16px;
+  }
+  .connected nav button {
+    padding: 8px;
+  }
+  .connected .cloud-head {
+    gap: 2px;
+  }
+  .connected nav {
+    font-size: 12px;
+  }
+}

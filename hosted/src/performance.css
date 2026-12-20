@@ -1,0 +1,385 @@
+.analysis {
+  margin-top: 18px;
+}
+.priorities .newTask {
+  margin-top: 17px;
+  padding: 6px 0;
+}
+.insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(290px, 1fr);
+  gap: 18px;
+  margin-top: 18px;
+}
+.insights .link {
+  font-size: 12px;
+  padding: 0;
+  gap: 4px;
+}
+.insights .link svg {
+  width: 15px;
+}
+.insights h3 {
+  font-weight: 630;
+  letter-spacing: -0.5px;
+}
+.insights .between {
+  min-height: 28px;
+}
+.insights .card {
+  padding: 20px 22px;
+}
+.legend,
+.legend span,
+.priority,
+.entry {
+  display: flex;
+  align-items: center;
+}
+.legend {
+  gap: 16px;
+  font-size: 12px;
+  color: #56596f;
+  margin: 12px 0 30px;
+}
+.legend span {
+  gap: 6px;
+}
+.legend span:before {
+  content: "";
+  height: 9px;
+  width: 9px;
+  background: #7544ef;
+  border-radius: 50%;
+}
+.legend span + span:before {
+  background: #f69551;
+}
+.legend small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.graph {
+  position: relative;
+  height: 194px;
+  margin: 0 19px 25px 48px;
+}
+.gridline {
+  position: absolute;
+  width: 100%;
+  border-bottom: 1px dashed #e8e7f0;
+}
+.gridline small,
+.tick {
+  color: #858598;
+  position: absolute;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.gridline small {
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+}
+.tick {
+  bottom: -25px;
+  transform: translateX(-50%);
+}
+.graph svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.graph button {
+  height: 100%;
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 0;
+}
+.graph button i {
+  height: 100%;
+  border-right: 1px dashed #9e89d5;
+}
+.graph button b {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid white;
+  border-radius: 50%;
+  transform: translateY(50%);
+}
+.graph button:has(i) {
+  z-index: 1;
+}
+.graph button span {
+  position: absolute;
+  top: 0;
+  padding: 10px 14px;
+  background: #201d37;
+  color: white;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.85;
+  border-radius: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.priority,
+.entry {
+  width: 100%;
+  gap: 12px;
+  text-align: left;
+  padding: 15px 0;
+  border-bottom: 1px solid #f0eff6;
+  font-size: 13px;
+}
+.priority:last-child,
+.entry:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.priority span,
+.entry span {
+  min-width: 0;
+  flex: 1;
+}
+.priority strong,
+.entry span {
+  display: block;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.priority svg {
+  color: #a49ac0;
+}
+.priority small {
+  display: block;
+  font-size: 11px;
+  margin-top: 4px;
+}
+.priority .flag,
+sup {
+  background: #eef0f6;
+  color: #606380;
+  font-size: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-weight: 550;
+}
+.priority .High,
+.late {
+  background: #fff0ed;
+  color: #c54937;
+}
+.priority .Medium {
+  background: #fff6e4;
+  color: #a86500;
+}
+.priority .Low {
+  background: #e2f9f1;
+  color: #068561;
+}
+sup {
+  vertical-align: middle;
+  margin-left: 3px;
+  background: #efeaff;
+  color: #6035cc;
+}
+.entry small {
+  font-size: 12px;
+}
+.entry strong {
+  min-width: 90px;
+  text-align: right;
+  font-weight: 600;
+}
+.entry svg {
+  border-radius: 10px;
+  background: #fff2eb;
+  color: #f18742;
+  padding: 7px;
+  height: 32px;
+  width: 32px;
+}
+.entry svg:first-child:has(~ .income) {
+  background: #e4f9f2;
+  color: #069170;
+}
+.income {
+  color: #069170;
+}
+.ring,
+.ring b,
+.empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.empty {
+  text-align: center;
+  gap: 14px;
+  min-height: 220px;
+  color: #767189;
+}
+.empty svg.lucide:first-child {
+  height: 30px;
+  width: 30px;
+  color: #9479e4;
+}
+.ring,
+.ring b {
+  width: 140px;
+  height: 140px;
+  margin: 18px auto;
+  border-radius: 50%;
+  font-size: 24px;
+  letter-spacing: -1px;
+}
+.ring b {
+  width: 116px;
+  height: 116px;
+  background: white;
+  margin: 0;
+}
+.ring small {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.budget strong {
+  font-size: 13px;
+  font-weight: 580;
+}
+.workspace:not(.preview) .bar,
+.workspace:not(.preview) aside > button:first-child {
+  height: 65px;
+  min-height: 65px;
+}
+.workspace:not(.preview) .content {
+  padding: 30px 3.5%;
+}
+.workspace:not(.preview) .metric strong {
+  font-size: clamp(23px, 2.1vw, 32px);
+  font-variant-numeric: tabular-nums;
+}
+.compare {
+  font-size: 11px;
+  display: block;
+  margin-top: 9px;
+  color: #76768a;
+  font-weight: 450;
+}
+.heading h2 {
+  overflow-wrap: anywhere;
+}
+.preview .compare {
+  display: none;
+}
+.workspace:not(.preview) .sub {
+  margin: 0 0 23px;
+}
+.workspace:not(.preview) .sub select {
+  font-size: 13px;
+  font-weight: 570;
+  padding: 7px 13px;
+}
+.workspace:not(.preview) .sub button {
+  font-size: 12px;
+}
+.workspace:not(.preview) .metric .spark {
+  bottom: 34px;
+  width: 36%;
+}
+.workspace:not(.preview) .heading {
+  margin-bottom: 21px;
+}
+@media (max-width: 1120px) {
+  .insights {
+    grid-template-columns: minmax(0, 1.3fr) minmax(265px, 1fr);
+    gap: 13px;
+  }
+  .insights .card {
+    padding: 16px;
+  }
+  .priority {
+    gap: 7px;
+  }
+  .workspace:not(.preview) .metric .spark {
+    height: 38px;
+    bottom: 28px;
+    width: 31%;
+  }
+}
+@media (min-width: 941px) and (max-width: 1040px) {
+  .insights {
+    grid-template-columns: 1fr;
+  }
+  .workspace:not(.preview) aside {
+    width: 190px;
+    padding: 0 7px;
+  }
+}
+@media (max-width: 730px) {
+  .insights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .graph {
+    height: 155px;
+    margin-left: 38px;
+    margin-right: 15px;
+  }
+  .tick,
+  .gridline small {
+    font-size: 9px;
+  }
+  .legend {
+    gap: 9px;
+    font-size: 11px;
+  }
+  .legend small {
+    font-size: 10px;
+  }
+  .workspace:not(.preview) .metrics {
+    gap: 10px;
+  }
+  .workspace:not(.preview) .metric .spark {
+    height: 52px;
+    width: 34%;
+    bottom: 27px;
+  }
+  .workspace:not(.preview) .metric strong {
+    margin: 7px 0;
+  }
+  .workspace:not(.preview) .metric .compare {
+    display: inline;
+    margin-left: 8px;
+    font-size: 10px;
+  }
+  .workspace:not(.preview) .content {
+    padding: 16px;
+  }
+  .entry {
+    gap: 7px;
+  }
+  .entry strong {
+    min-width: 65px;
+  }
+  .workspace:not(.preview) .heading small {
+    font-size: 12px;
+  }
+  .workspace:not(.preview) .heading {
+    margin-bottom: 12px;
+  }
+  .workspace:not(.preview) .metric span {
+    font-size: 12px;
+  }
+  .workspace:not(.preview) .metric i {
+    height: 24px;
+    width: 24px;
+  }
+  .workspace:not(.preview) .metric i svg {
+    width: 15px;
+  }
+}

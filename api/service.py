@@ -5,4 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "database"))
 
-from database.api.main import app as app  # noqa: E402
+from database.api.main import app
+
+# Vercel forwards the /api/v1/:path* capture as an extra query parameter.
+app.state.vercel_rewrite = True

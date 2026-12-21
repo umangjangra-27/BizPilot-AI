@@ -63,6 +63,17 @@ def test_connected(cluster, monkeypatch):
             monkeypatch.setenv(key, value)
         engine = runtime_engine()
         app = create_app(engine, httpx.MockTransport(provider))
+        app.state.vercel_rewrite = True
+
+        # Reproduce the hosted /api/v1/:path* rewrite in the browser tests.
+        @app.middleware("http")
+        async def simulate_vercel(request, call_next):
+            path = request.scope["path"]
+            if path.startswith("/api/v1/"):
+                suffix = path.removeprefix("/api/v1/").encode("utf-8")
+                query = request.scope["query_string"]
+                request.scope["query_string"] = b"path=" + suffix + (b"&" + query if query else b"")
+            return await call_next(request)
 
         # Exercise a controlled web search response alongside the real public DOI check.
         @app.get("/search")

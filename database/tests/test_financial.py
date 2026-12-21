@@ -27,6 +27,27 @@ def entry(account, amount, month=1, **kw):
     }
 
 
+def test_vercel_finance_routes(api):  # noqa: F811
+    call, _, _, _, client = api
+    account = make(call, "CAD")
+    call("POST", TX, 201, entry(account, "12.50", description="Route & filter"))
+    args = "?path=finance%2Ftransactions&limit=100&offset=0&start=2024-01-01&end=2024-01-31"
+    assert "query.path" in call("GET", TX + args, 422)["error"]
+    client.app.state.vercel_rewrite = True
+    try:
+        result = call("GET", TX + args + "&account_id=" + account)
+        assert [row["description"] for row in result["items"]] == ["Route & filter"]
+        assert not call("GET", TX + args + "&q=unmatched")["items"]
+        csv = call("GET", "/finance/export?path=finance&path=export&q=Route+%26+filter")
+        assert "Route & filter" in csv
+        call("GET", TX + args + "&unknown=1", 422)
+        call("GET", TX + args + "&currency=invalid", 422)
+        call("GET", TX + args, 403, as_user="viewer")
+        call("GET", TX + args, 403, as_user="outsider")
+    finally:
+        client.app.state.vercel_rewrite = False
+
+
 def test_ledger(api, monkeypatch):  # noqa: F811
     call = api[0]
     acc = make(call)

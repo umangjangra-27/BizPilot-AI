@@ -67,6 +67,7 @@ def create_app(db=None, transport=None):
         responses={s: {"model": Problem} for s in (401, 403, 404, 409, 413, 422, 429, 502, 503)},
     )
     app.state.engine = db
+    app.state.vercel_rewrite = False
     app.state.transport = transport
     app.state.redis = None
     origin = os.getenv("FRONTEND_ORIGIN")
@@ -86,6 +87,13 @@ def create_app(db=None, transport=None):
 
     @app.middleware("http")
     async def boundary(request: Request, call_next):
+        # Strip only Vercel's reserved rewrite key, before FastAPI validates
+        # the query model. Keep repeated filters and their original encoding.
+        if app.state.vercel_rewrite and request.url.path.startswith("/api/v1/"):
+            query = request.scope["query_string"]
+            request.scope["query_string"] = b"&".join(
+                pair for pair in query.split(b"&") if pair.partition(b"=")[0] != b"path"
+            )
         request.state.request_id = str(uuid4())
         start = time.monotonic()
         response = None

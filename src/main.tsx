@@ -9,7 +9,7 @@ import "./premium.css";
 import "./work.css";
 import "./client.css";
 import "./professional.css";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { label, slug, pages, sample, type State, type Row } from "./data";
 import { Dashboard } from "./dashboard";
 
@@ -392,7 +392,41 @@ function Missing() {
     </div>
   );
 }
+// Keep the success cue mounted across navigation while the workspace loads.
 function Router() {
+  const [arrived, setArrived] = useState(false);
+  function onSignedIn() {
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      localStorage.getItem("bizpilot.pauseBackground") === "1"
+    )
+      return;
+    setArrived(true);
+  }
+  useEffect(() => {
+    if (!arrived) return;
+    const timer = window.setTimeout(() => setArrived(false), 1150);
+    return () => window.clearTimeout(timer);
+  }, [arrived]);
+  return (
+    <>
+      <AppRoutes onSignedIn={onSignedIn} />
+      {arrived && (
+        <div className="signin-arrival" role="status">
+          <div className="arrival-mark" aria-hidden="true">
+            <img src="/pilot.svg" alt="" width="56" height="56" />
+            <span>
+              <Check size={20} strokeWidth={3} />
+            </span>
+          </div>
+          Signed in
+        </div>
+      )}
+    </>
+  );
+}
+
+function AppRoutes({ onSignedIn }: { onSignedIn: () => void }) {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     if (!location.hash) window.scrollTo(0, 0);
@@ -404,7 +438,7 @@ function Router() {
         path="/connected"
         element={
           <Suspense fallback={<Loading />}>
-            <Connected />
+            <Connected onSignedIn={onSignedIn} />
           </Suspense>
         }
       />
@@ -421,7 +455,7 @@ function Router() {
           element={
             import.meta.env.ACCOUNTS_AVAILABLE ? (
               <Suspense fallback={<Loading />}>
-                <Auth key={mode + hash} mode={mode} />
+                <Auth key={mode + hash} mode={mode} onSignedIn={onSignedIn} />
               </Suspense>
             ) : (
               <Navigate

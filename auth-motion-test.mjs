@@ -27,6 +27,21 @@ try {
   const check = async (mode, animated) => {
     const card = page.locator('[data-auth-view="' + mode + '"] form');
     await card.waitFor();
+    const centers = await card.evaluate((form) => {
+      const box = form.getBoundingClientRect();
+      return Array.from(
+        form.querySelectorAll(".business-chart, .flight-mark"),
+        (el) => {
+          const rect = el.getBoundingClientRect();
+          return (rect.top + rect.height / 2 - box.top) / box.height;
+        },
+      );
+    });
+    assert.equal(centers.length, 3);
+    assert.ok(
+      centers.every((y) => y > 0.18 && y < 0.6),
+      "Artwork position: " + centers,
+    );
     const animation = await card
       .locator(".flight-mark img")
       .evaluate((el) => getComputedStyle(el).animationName);
@@ -86,8 +101,12 @@ try {
     .click();
   await page.waitForTimeout(100);
   const paused = await chartPosition();
+  const plane = page.locator(".flight-mark");
+  const glide = () => plane.evaluate((el) => getComputedStyle(el).translate);
+  const stopped = await glide();
   await page.waitForTimeout(350);
   assert.equal(paused, await chartPosition());
+  assert.equal(stopped, await glide());
   await page.reload();
   await page.getByRole("button", { name: "Play background animation" }).click();
   await check("login", true);

@@ -41,7 +41,6 @@ export function AuthShell({
               ))}
             </g>
           </svg>
-          <BusinessMotion />
         </div>
       )}
       <div className="auth-top">
@@ -77,24 +76,27 @@ export function AuthShell({
 // Only the decorative artwork restarts on a mode change. Keep inputs in place.
 export function FlightMark() {
   return (
-    <div className="flight-mark" aria-hidden="true">
-      <svg viewBox="0 0 140 60" fill="none">
-        <path
-          className="flight-trail"
-          pathLength="1"
-          d="M3 43 C23 29 34 50 51 43 L68 36"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-        />
-        <path
-          d="M104 16v10m-5-5h10M115 34v6m-3-3h6"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
-      </svg>
-      <img src="/pilot.svg" alt="" width="40" height="40" />
+    <div className="flight-scene" aria-hidden="true">
+      <BusinessMotion />
+      <div className="flight-mark">
+        <svg viewBox="0 0 140 60" fill="none">
+          <path
+            className="flight-trail"
+            pathLength="1"
+            d="M3 43 C23 29 34 50 51 43 L68 36"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+          />
+          <path
+            d="M104 16v10m-5-5h10M115 34v6m-3-3h6"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+        <img src="/pilot.svg" alt="" width="40" height="40" />
+      </div>
     </div>
   );
 }

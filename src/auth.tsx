@@ -14,7 +14,13 @@ export const authTitles: Record<string, string> = {
   "reset-password": "Reset your password",
   "verify-email": "Verify your email",
 };
-export default function Auth({ mode }: { mode: string }) {
+export default function Auth({
+  mode,
+  onSignedIn,
+}: {
+  mode: string;
+  onSignedIn: () => void;
+}) {
   const go = useNavigate(),
     signup = mode === "signup",
     login = mode === "login",
@@ -72,6 +78,7 @@ export default function Auth({ mode }: { mode: string }) {
               { ...data, token },
             );
             if (signup || login) {
+              if (login) onSignedIn();
               queries.clear();
               go("/app/overview", { replace: true });
             } else {
@@ -89,8 +96,14 @@ export default function Auth({ mode }: { mode: string }) {
           }
         })}
       >
-        {(login || signup) && <FlightMark />}
         <h2>{authTitles[mode]}</h2>
+        {signup && (
+          <p>Enter your name and business details to create your workspace.</p>
+        )}
+        {login && (
+          <p>Sign in with your email and password to open your workspace.</p>
+        )}
+        {(login || signup) && <FlightMark />}
         {status ? (
           <div role="status">
             <MailCheck /> {status}

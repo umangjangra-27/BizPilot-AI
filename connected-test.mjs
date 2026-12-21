@@ -39,6 +39,19 @@ try {
     )
       return route.fulfill({ status: 204, headers });
     const url = new URL(route.request().url());
+    if (
+      url.searchParams.get("grant_type") === "password" &&
+      route.request().postDataJSON().password === "rejected-test-password"
+    ) {
+      return route.fulfill({
+        status: 400,
+        headers,
+        json: {
+          error_code: "invalid_credentials",
+          msg: "Invalid login credentials",
+        },
+      });
+    }
     if (url.pathname === "/auth/v1/signup") {
       signupRedirect = url.searchParams.get("redirect_to");
       signupChallenge = route.request().postDataJSON().code_challenge;
@@ -360,9 +373,19 @@ try {
       await fill("New password", "new-test-password");
       await click("Update password");
       await text("Password updated. Sign in with your new password.");
+      await p.emulateMedia({ reducedMotion: "no-preference" });
+      const arrival = p.locator(".signin-arrival");
       await fill("Email", "test@example.invalid");
+      await fill("Password", "rejected-test-password");
+      await click("Sign in");
+      await text("Invalid login credentials");
+      assert.equal(await arrival.count(), 0);
       await fill("Password", "new-test-password");
       await click("Sign in");
+      await arrival.waitFor({ state: "visible", timeout: 3000 });
+      assert.equal(await arrival.innerText(), "Signed in");
+      await arrival.waitFor({ state: "detached", timeout: 3000 });
+      await p.emulateMedia({ reducedMotion: "reduce" });
       await click("Finance");
       await click("Analytics");
       await p

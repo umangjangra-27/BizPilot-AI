@@ -79,7 +79,7 @@ const pageName = (t: Tab) =>
       "Dashboard");
 const failure = (e: unknown) =>
   e instanceof Error ? e.message : "Request failed";
-export default function Connected() {
+export default function Connected({ onSignedIn }: { onSignedIn: () => void }) {
   const [session, setSession] = useState<Session>(),
     [user, setUser] = useState(""),
     [offline, setOffline] = useState(""),
@@ -262,6 +262,7 @@ export default function Connected() {
                 })
               : await session.client.auth.signInWithPassword(input);
             if (result.error) throw result.error;
+            if (!signup && result.data.session) onSignedIn();
             if (signup && !result.data.session) {
               window.history.replaceState(null, "", location.pathname);
               setSignup(false);
@@ -276,7 +277,6 @@ export default function Connected() {
           }
         }}
       >
-        {mode && <FlightMark key={mode} />}
         <h2 key={`title-${mode}`}>
           {forgot
             ? "Reset your password"
@@ -291,6 +291,7 @@ export default function Connected() {
               ? "Create a private workspace to save your projects, plans and financial records."
               : "Access your saved workspaces with your email and password."}
         </p>
+        {mode && <FlightMark key={mode} />}
         <label>
           Email
           <input name="email" type="email" autoComplete="email" required />

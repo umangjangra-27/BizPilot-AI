@@ -2,7 +2,7 @@
 
 [Schema, models and ER diagrams](SCHEMA.md) · [Migration report and test results](REPORT.md)
 
-[FastAPI setup and API reference](API.md) covers the current application backend. The current Alembic head is `0004_intelligence`. See [research and competitor migration notes](INTELLIGENCE.md) for the new tables and verification steps. Revision `0003_api` reserves the private bizpilot_internal schema for request guards.
+[FastAPI setup and API reference](API.md) covers the current application backend. The current Alembic head is `0005_strategy`. See the [planning guide](PLANNING.md) for the new versioned workspace. See [research and competitor migration notes](INTELLIGENCE.md) for the new tables and verification steps. Revision `0003_api` reserves the private bizpilot_internal schema for request guards.
 
 This Python backend package is independent of the Express/MongoDB site. It creates no MongoDB connections and does not import existing accounts. Use a fresh development database or a dedicated Supabase staging project before a cutover.
 

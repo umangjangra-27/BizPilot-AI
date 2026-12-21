@@ -28,10 +28,15 @@ erDiagram
 | Model | Table | Domain columns (optional marked with ?) |
 | --- | --- | --- |
 | BusinessProfile | business_profiles | name, industry?, description? |
-| BusinessPlan | business_plans | business_id, title, status |
+| BusinessPlan | business_plans | business_id, title, status, intake, revision |
 | BusinessPlanSection | business_plan_sections | plan_id, position, title, body |
 | BusinessModel | business_models | business_id, title, canvas |
 | SwotAnalysis | swot_analyses | business_id, strengths, weaknesses, opportunities, threats |
+| SwotEntry | swot_entries | quadrant, reasoning, plan_id, position, body |
+| CanvasEntry | canvas_entries | block, plan_id, position, body |
+| PlanGoal | plan_goals | horizon, done, plan_id, position, body |
+| PlanMilestone | plan_milestones | due, done, plan_id, position, body |
+| PlanVersion | plan_versions | plan_id, revision, snapshot |
 
 ~~~mermaid
 erDiagram
@@ -39,6 +44,11 @@ erDiagram
   business_plans ||--o{ business_plan_sections : "plan_id"
   business_profiles ||--o{ business_models : "business_id"
   business_profiles ||--o{ swot_analyses : "business_id"
+  business_plans ||--o{ swot_entries : "plan_id"
+  business_plans ||--o{ canvas_entries : "plan_id"
+  business_plans ||--o{ plan_goals : "plan_id"
+  business_plans ||--o{ plan_milestones : "plan_id"
+  business_plans ||--o{ plan_versions : "plan_id"
 ~~~
 
 ## AI

@@ -6,7 +6,7 @@ from bizdb.models import Base
 
 groups = {
     "Identity and audit": "profiles workspaces workspace_members invitations activity_logs",
-    "Business": "business_profiles business_plans business_plan_sections business_models swot_analyses",
+    "Business": "business_profiles business_plans business_plan_sections business_models swot_analyses swot_entries canvas_entries plan_goals plan_milestones plan_versions",
     "AI": "conversations messages ai_usage_records ai_feedback",
     "Research": "research_sessions research_queries research_sources research_reports competitor_profiles competitor_products competitor_snapshots competitor_comparisons comparison_entries",
     "Analytics": "financial_accounts financial_transactions budgets sales_records financial_reports forecast_runs",

@@ -79,6 +79,10 @@ The repository contains three ways to run BizPilot. Each has its own identity an
 
 **Workspace access differs by version.** In the main app, an owner can add registered users in Settings. Members can edit shared records, including finances, files and conversations. Owners manage membership and workspace settings. The PostgreSQL service uses owner, admin, member and viewer roles with row-level security. Its private chats belong to individual users. See the [permission matrix](database/README.md) and [schema diagrams](database/SCHEMA.md).
 
+### Business planning and strategy
+
+[Open the planner](http://127.0.0.1:3000/connected#planner) to turn an idea into a 15-section plan. Preview local AI suggestions, revise one section at a time, map the business model, and convert SWOT findings into project tasks. Track goals and milestones, restore earlier versions and export PDF, DOCX or text. [Setup, API and verification](database/PLANNING.md).
+
 ### AI and research
 
 - The main app includes a server-side Gemini integration. A request can include the business name, prompt, conversation history, selected files and up to 100 recent project, task and finance records. Review what you share and check generated text before using it.

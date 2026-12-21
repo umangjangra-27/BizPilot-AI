@@ -163,18 +163,19 @@ class Section(Title):
 
 class PlanIn(Title):
     business_id: UUID
-    status: Literal["draft", "active"] = "draft"
-    sections: list[Section] = Field(default_factory=list, max_length=30)
+    status: Literal["draft", "active", "finalized"] = "draft"
+    sections: list[Section] = Field(default_factory=list, max_length=45)
 
 
 class PlanPatch(Patch):
     title: Name | None = None
-    status: Literal["draft", "active"] | None = None
-    sections: list[Section] | None = Field(None, max_length=30)
+    revision: int | None = Field(None, ge=0)
+    status: Literal["draft", "active", "finalized"] | None = None
+    sections: list[Section] | None = Field(None, max_length=45)
 
 
 class PlanOut(PlanIn, Record):
-    pass
+    revision: int
 
 
 class Named(Id, SpaceIn):

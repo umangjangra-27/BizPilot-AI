@@ -814,19 +814,27 @@ export function Modules(props: Props & { page: string; seed: string }) {
         )}
       </div>
       {page === "Settings" && <Settings {...props} />}
-      {(page === "Smart Research" || page === "Competitors") && (
+      {(page === "Smart Research" ||
+        page === "Competitors" ||
+        page === "Business Planner") && (
         <a
           className="card between"
           href={
             "/connected#" +
-            (page === "Competitors" ? "competitors" : "research")
+            (page === "Business Planner"
+              ? "planner"
+              : page === "Competitors"
+                ? "competitors"
+                : "research")
           }
         >
           <span>
             <strong>
-              {page === "Competitors"
-                ? "Compare competitors and capture snapshots"
-                : "Search sources and build a cited report"}
+              {page === "Business Planner"
+                ? "Open the strategy canvas and versioned business plans"
+                : page === "Competitors"
+                  ? "Compare competitors and capture snapshots"
+                  : "Search sources and build a cited report"}
             </strong>
             <br />
             <small>

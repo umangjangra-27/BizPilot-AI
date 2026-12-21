@@ -2,7 +2,7 @@
 
 [OpenAPI contract](openapi.json) · [Database setup](README.md) · [Schema diagrams](SCHEMA.md) · [Browser adapter](../src/api/v1.ts)
 
-The Python service exposes 91 operations under /api/v1 and a separate process health endpoint. The React site uses this service at /connected with Supabase sessions. Existing Express and MongoDB accounts and records remain separate. A MongoDB cookie cannot authenticate a Supabase request. See [Phase 6 startup and verification](../PHASE6.md).
+The Python service exposes 104 operations under /api/v1 and a separate process health endpoint. The React site uses this service at /connected with Supabase sessions. Existing Express and MongoDB accounts and records remain separate. A MongoDB cookie cannot authenticate a Supabase request. See [Phase 6 startup and verification](../PHASE6.md).
 
 ## Connected workspace additions
 
@@ -18,7 +18,7 @@ These model operations require an installed local Ollama model selected with LOC
 
 ## Start locally
 
-Run from the database directory with Python 3.12. Use a dedicated development PostgreSQL database or Supabase staging project. Follow [database setup](README.md) to provision the migration login, the restricted runtime login and the private bucket. For an existing Phase 3 installation, back up the database and review revisions 0003_api and 0004_intelligence before upgrading. Alembic runs forward without dropping tables.
+Run from the database directory with Python 3.12. Use a dedicated development PostgreSQL database or Supabase staging project. Follow [database setup](README.md) to provision the migration login, the restricted runtime login and the private bucket. For an existing Phase 3 installation, back up the database and review revisions 0003_api, 0004_intelligence and 0005_strategy before upgrading. Alembic runs forward without dropping tables.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -68,7 +68,7 @@ All paths below are relative to /api/v1. Use the interactive contract for field 
 | Assistant | POST /assistant/chat, GET and POST /assistant/conversations, GET and DELETE /assistant/conversations/{id}. Chats are private to the author |
 | Research | GET and POST /research, sessions, follow-ups, queries, source editing, analysis and exports. See [module contract](INTELLIGENCE.md#api) |
 | Competitors | GET and POST /competitors, profile editing, snapshots, saved comparisons and exports. See [module contract](INTELLIGENCE.md#api) |
-| Business planning | GET and POST /business-profiles and /business-plans, GET, PATCH and DELETE /business-plans/{id} |
+| Business planning | GET and POST /business-profiles and /business-plans, GET, PATCH and DELETE /business-plans/{id}. See [strategy, versioning, tasks and document exports](PLANNING.md#api-and-persistence) |
 | Finance | GET and POST /finance/accounts and /finance/transactions, GET /finance/summary, PATCH and DELETE /finance/transactions/{id} |
 | Projects and tasks | GET and POST /projects and /tasks, PATCH and DELETE /projects/{id} and /tasks/{id} |
 | Documents | POST /documents/upload, GET /documents, GET and DELETE /documents/{id}, POST /documents/{id}/analyse, GET /documents/{id}/analysis |

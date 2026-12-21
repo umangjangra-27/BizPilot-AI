@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -21,12 +21,14 @@ class BusinessPlan(Scoped):
     business_id: Mapped[UUID]
     title: Mapped[Name]
     status: Mapped[str]
+    intake: Mapped[dict] = mapped_column(server_default=sa.text("'{}'::jsonb"))
+    revision: Mapped[int] = mapped_column(server_default="0")
     sections: Mapped[list["BusinessPlanSection"]] = relationship(
         viewonly=True, order_by="BusinessPlanSection.position"
     )
     __table_args__ = (
         ref("business_id", "business_profiles"),
-        choices("status", "draft", "active", "archived"),
+        choices("status", "draft", "active", "finalized", "archived"),
     )
 
 
@@ -39,6 +41,71 @@ class BusinessPlanSection(Scoped):
     __table_args__ = (
         ref("plan_id", "business_plans"),
         sa.UniqueConstraint("workspace_id", "plan_id", "position"),
+    )
+
+
+class PlanEntry(Scoped):
+    __abstract__ = True
+    plan_id: Mapped[UUID]
+    position: Mapped[Position]
+    body: Mapped[str]
+
+
+class SwotEntry(PlanEntry):
+    __tablename__ = "swot_entries"
+    quadrant: Mapped[str]
+    reasoning: Mapped[str]
+    __table_args__ = (
+        ref("plan_id", "business_plans"),
+        choices("quadrant", "strengths", "weaknesses", "opportunities", "threats"),
+    )
+
+
+class CanvasEntry(PlanEntry):
+    __tablename__ = "canvas_entries"
+    block: Mapped[str]
+    __table_args__ = (
+        ref("plan_id", "business_plans"),
+        choices(
+            "block",
+            "segments",
+            "value",
+            "channels",
+            "relationships",
+            "revenue",
+            "resources",
+            "activities",
+            "partners",
+            "costs",
+        ),
+    )
+
+
+class PlanGoal(PlanEntry):
+    __tablename__ = "plan_goals"
+    horizon: Mapped[str]
+    done: Mapped[bool]
+    __table_args__ = (
+        ref("plan_id", "business_plans"),
+        choices("horizon", "objective", "short", "long", "action", "risk"),
+    )
+
+
+class PlanMilestone(PlanEntry):
+    __tablename__ = "plan_milestones"
+    due: Mapped[date]
+    done: Mapped[bool]
+    __table_args__ = (ref("plan_id", "business_plans"),)
+
+
+class PlanVersion(Scoped):
+    __tablename__ = "plan_versions"
+    plan_id: Mapped[UUID]
+    revision: Mapped[int]
+    snapshot: Mapped[dict]
+    __table_args__ = (
+        ref("plan_id", "business_plans"),
+        sa.UniqueConstraint("workspace_id", "plan_id", "revision"),
     )
 
 

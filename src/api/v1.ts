@@ -53,7 +53,9 @@ export function createV1Client(session: SessionProvider, base = "/api/v1") {
       opts.body instanceof FormData ? opts.body : JSON.stringify(opts.body);
     if (typeof body === "string")
       headers.set("Content-Type", "application/json");
-    const timeout = AbortSignal.timeout(95000);
+    const timeout = AbortSignal.timeout(
+      path.endsWith("/generate") ? 170000 : 95000,
+    );
     const res = await fetch(base.replace(/\/$/, "") + path, {
       method,
       body,

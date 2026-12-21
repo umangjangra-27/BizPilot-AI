@@ -3,6 +3,7 @@
 import asyncio
 import json
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 import httpx
@@ -13,7 +14,6 @@ from starlette.concurrency import run_in_threadpool
 
 from bizdb.access import workspace_session
 from bizdb.models.ai import Conversation, Document, DocumentAnalysisJob, Message
-from bizdb.models.business import BusinessPlan
 from bizdb.models.identity import Workspace
 
 from ..dependencies import Context, Read, Throttle, Write, engine
@@ -25,6 +25,8 @@ from ..services.discovery import retrieve
 from ..services.documents import validate
 from ..services.inference import generate, model
 from ..services.integrations import supabase
+from ..services.plan_exports import render
+from ..services.strategy import active_plan, read
 from .research import save_sources
 
 router = APIRouter(tags=["Connected workspace"])
@@ -46,14 +48,22 @@ def draft(c: Write, data: Idea) -> ReportIn:
 @router.get(
     "/business-plans/{id}/export",
     response_class=Response,
-    responses={200: {"content": {"text/plain": {}}}},
+    responses={
+        200: {
+            "content": {
+                "text/plain": {},
+                "application/pdf": {},
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
+            }
+        }
+    },
 )
-def export_plan(id: UUID, c: Read):
-    row = get(c, BusinessPlan, id, BusinessPlan.status != "archived")
+def export_plan(id: UUID, c: Read, format: Literal["txt", "pdf", "docx"] = "txt"):
+    media, content = render(read(c, active_plan(c, id)), format)
     return Response(
-        row.title + "\n\n" + "\n\n".join(s.title + "\n" + s.body for s in row.sections),
-        media_type="text/plain",
-        headers={"Content-Disposition": f'attachment; filename="{id}.txt"'},
+        content,
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="plan-{id}.{format}"'},
     )
 
 

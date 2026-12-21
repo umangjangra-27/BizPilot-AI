@@ -122,9 +122,31 @@ def test_connected(cluster, monkeypatch):
             }
             env.update(TEST_TOKEN=token, TEST_USER=uid, TEST_PORT=str(ui_port))
             subprocess.run(
-                ["node", "connected-test.mjs"], env=env, cwd=root.parent, timeout=360, check=True
+                ["node", "connected-test.mjs"], env=env, cwd=root.parent, timeout=950, check=True
             )
             with psycopg.connect(url) as c:
+                assert (
+                    c.execute(
+                        "SELECT count(*) FROM bizpilot.business_plans WHERE status='finalized'"
+                    ).fetchone()[0]
+                    == 1
+                )
+                assert (
+                    c.execute(
+                        "SELECT count(*) FROM bizpilot.tasks WHERE title='Interview office managers'"
+                    ).fetchone()[0]
+                    == 1
+                )
+                assert c.execute("SELECT count(*) FROM bizpilot.plan_milestones").fetchone()[0] == 1
+                if os.getenv("PLAN_QA") == "editor":
+                    return
+                if os.getenv("PLAN_QA") == "1":
+                    assert (
+                        c.execute("SELECT count(*) FROM bizpilot.business_plan_sections").fetchone()[0]
+                        == 15
+                    )
+                    assert c.execute("SELECT count(*) FROM bizpilot.swot_entries").fetchone()[0] == 5
+                    return
                 for table in (
                     "messages",
                     "tasks",

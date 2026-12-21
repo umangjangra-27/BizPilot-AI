@@ -11,6 +11,7 @@ import { Theme, Loading } from "./ui/common";
 import { AIOrb } from "./orb";
 import { ArrowLeft, LogOut, Plus, Download } from "lucide-react";
 import "./connected.css";
+const Planner = React.lazy(() => import("./planner"));
 const Intelligence = React.lazy(() => import("./intelligence"));
 
 type API = ReturnType<typeof createV1Client>;
@@ -21,7 +22,6 @@ type RecordItem = {
   title?: string;
   description?: string;
   body?: string;
-  sections?: { body: string; title: string }[];
   file_name?: string;
   status?: string;
   upload_status?: string;
@@ -209,6 +209,7 @@ async function allPages<T>(fetchPage: (offset: number) => Promise<PageV1<T>>) {
   }
 }
 function Directory({ api }: { api: API }) {
+  const [protect, protectPlan] = useState(false);
   const [spaces, set] = useState<WorkspaceV1[]>([]),
     [name, profile] = useState<string | null>(),
     [current, choose] = useState(""),
@@ -226,7 +227,11 @@ function Directory({ api }: { api: API }) {
       ]);
       set(list);
       profile(me.display_name);
-      choose(list[0]?.id || "");
+      choose(
+        list.find((w) => w.id === location.hash.split("/")[1])?.id ||
+          list[0]?.id ||
+          "",
+      );
     } catch (e) {
       fail(failure(e));
     }
@@ -242,8 +247,13 @@ function Directory({ api }: { api: API }) {
           <>
             <select
               aria-label="Workspace"
+              disabled={protect}
               value={current}
-              onChange={(e) => choose(e.target.value)}
+              onChange={(e) => {
+                if (location.hash.startsWith("#planner/"))
+                  window.history.replaceState(null, "", "#planner");
+                choose(e.target.value);
+              }}
             >
               {spaces.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -251,7 +261,7 @@ function Directory({ api }: { api: API }) {
                 </option>
               ))}
             </select>
-            <button onClick={() => add(!adding)}>
+            <button disabled={protect} onClick={() => add(!adding)}>
               {adding ? (
                 "Cancel"
               ) : (
@@ -264,6 +274,7 @@ function Directory({ api }: { api: API }) {
           </>
         )}
         <button
+          disabled={protect}
           onClick={async () => {
             try {
               await api.logout();
@@ -326,7 +337,13 @@ function Directory({ api }: { api: API }) {
           </button>
         </form>
       ) : (
-        <Board key={current} api={api} space={space} />
+        <Board
+          protect={protect}
+          protectPlan={protectPlan}
+          key={current}
+          api={api}
+          space={space}
+        />
       )}
     </main>
   );
@@ -358,13 +375,25 @@ function describeAnalysis(
     .filter(Boolean)
     .join("\n\n");
 }
-function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
+function Board({
+  api,
+  space,
+  protect,
+  protectPlan,
+}: {
+  api: API;
+  space: WorkspaceV1;
+  protect: boolean;
+  protectPlan: (on: boolean) => void;
+}) {
   const [tab, select] = useState<Tab>(
-      location.hash === "#research"
-        ? "Research"
-        : location.hash === "#competitors"
-          ? "Competitors"
-          : "Overview",
+      location.hash.startsWith("#planner")
+        ? "Business plans"
+        : location.hash === "#research"
+          ? "Research"
+          : location.hash === "#competitors"
+            ? "Competitors"
+            : "Overview",
     ),
     [rows, set] = useState<RecordItem[]>([]),
     [overview, stats] = useState<Overview>(),
@@ -378,7 +407,6 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
     [streaming, watch] = useState(false),
     [local, mode] = useState(false),
     [editing, edit] = useState<RecordItem>(),
-    [draft, type] = useState(""),
     [offset, page] = useState(0),
     [more, next] = useState(false);
   const admin = ["admin", "owner"].includes(space.role),
@@ -412,7 +440,8 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
     }
   }
   async function load() {
-    if (tab === "Research" || tab === "Competitors") return;
+    if (tab === "Research" || tab === "Competitors" || tab === "Business plans")
+      return;
     if (!path) {
       stats(await call(admin ? "/analytics/overview" : "/analytics/projects"));
       return;
@@ -422,9 +451,7 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
         ? "/projects"
         : tab === "Finance"
           ? "/finance/accounts"
-          : tab === "Business plans"
-            ? "/business-profiles"
-            : "";
+          : "";
     const [result, other] = await Promise.all([
       list(path, offset),
       extra
@@ -450,7 +477,11 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
       "",
       location.pathname +
         location.search +
-        (t === "Research" || t === "Competitors" ? "#" + t.toLowerCase() : ""),
+        (t === "Business plans"
+          ? "#planner"
+          : t === "Research" || t === "Competitors"
+            ? "#" + t.toLowerCase()
+            : ""),
     );
     select(t);
     set([]);
@@ -458,7 +489,6 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
     next(false);
     link([]);
     edit(undefined);
-    type("");
     show("");
     fail("");
     open("");
@@ -510,19 +540,6 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
     } else {
       if (tab === "Tasks") data.project_id = val("project");
       if (tab === "Reports") data.body = val("body");
-      if (tab === "Business plans") {
-        if (!editing)
-          data.business_id =
-            links[0]?.id ||
-            (await create("/business-profiles", { name: space.name })).id;
-        data.sections = [
-          {
-            title: editing?.sections?.[0]?.title || "Business plan",
-            body: draft,
-          },
-          ...(editing?.sections?.slice(1) || []),
-        ];
-      }
       if (tab === "Finance") {
         data = { description: title, amount: val("amount") };
         if (!editing) {
@@ -544,7 +561,6 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
       });
     }
     form.reset();
-    type("");
     edit(undefined);
     await load();
   }
@@ -571,7 +587,7 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
           .filter((t) => admin || !["Finance", "Reports"].includes(t))
           .map((t) => (
             <button
-              disabled={busy}
+              disabled={busy || protect}
               key={t}
               aria-current={t === tab ? "page" : undefined}
               className={tab === t ? "active" : ""}
@@ -583,7 +599,11 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
             </button>
           ))}
       </nav>
-      {intel ? (
+      {plan ? (
+        <React.Suspense fallback={<Loading />}>
+          <Planner api={api} space={space} protect={protectPlan} />
+        </React.Suspense>
+      ) : intel ? (
         <React.Suspense fallback={<Loading />}>
           <Intelligence
             api={api}
@@ -746,39 +766,6 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
                     />
                   </label>
                 )}
-                {plan && (
-                  <>
-                    <label>
-                      Business idea or plan
-                      <textarea
-                        aria-label="Business idea or plan"
-                        required
-                        value={draft}
-                        onChange={(e) => type(e.target.value)}
-                      />
-                    </label>
-                    {local && (
-                      <button
-                        disabled={busy || !draft.trim()}
-                        type="button"
-                        className="soft"
-                        onClick={() =>
-                          run(async () => {
-                            type(
-                              (
-                                await create("/business-plans/draft", {
-                                  idea: draft,
-                                })
-                              ).body!,
-                            );
-                          })
-                        }
-                      >
-                        Draft with local AI
-                      </button>
-                    )}
-                  </>
-                )}
                 {tab === "Reports" && (
                   <label>
                     Report text
@@ -800,7 +787,6 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
                       type="button"
                       onClick={() => {
                         edit(undefined);
-                        type("");
                       }}
                     >
                       Cancel
@@ -823,13 +809,6 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
                   {links.find((l) => l.id === r.account_id)?.currency}
                 </small>
               )}
-              {plan &&
-                r.sections?.map((section, i) => (
-                  <details key={i}>
-                    <summary>{section.title}</summary>
-                    <p className="result">{section.body}</p>
-                  </details>
-                ))}
               {r.body && <p className="result">{r.body}</p>}
               <div className="flex">
                 {chat && (
@@ -837,12 +816,11 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
                     Open conversation
                   </button>
                 )}
-                {write && (plan || finance || tab === "Projects") && (
+                {write && (finance || tab === "Projects") && (
                   <button
                     disabled={busy}
                     onClick={() => {
                       edit(r);
-                      type(r.sections?.[0]?.body || "");
                       window.scrollTo(0, 0);
                     }}
                   >
@@ -867,7 +845,7 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
                     {r.status === "done" ? "Reopen" : "Mark done"}
                   </button>
                 )}
-                {(plan || tab === "Reports") && (
+                {tab === "Reports" && (
                   <button
                     disabled={busy}
                     onClick={() => run(() => download(r.id))}
@@ -927,7 +905,6 @@ function Board({ api, space }: { api: API; space: WorkspaceV1 }) {
                           }
                           if (editing?.id === r.id) {
                             edit(undefined);
-                            type("");
                           }
                           await load();
                         });

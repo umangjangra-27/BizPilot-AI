@@ -13,17 +13,24 @@ def model():
     return name
 
 
-def generate(system, content, *, schema=None):
+def generate(system, content, *, schema=None, max_tokens=360):
     payload = {
         "model": model(),
         "stream": False,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
-        "options": {"num_predict": 360, "temperature": 0.2},
+        "options": {"num_predict": max_tokens, "temperature": 0.2},
     }
+    if max_tokens > 360:
+        payload["options"].update(temperature=0, num_thread=4)
     if schema is not None:
         payload["format"] = schema
     try:
-        r = httpx.post("http://127.0.0.1:11434/api/chat", json=payload, timeout=85, trust_env=False)
+        r = httpx.post(
+            "http://127.0.0.1:11434/api/chat",
+            json=payload,
+            timeout=160 if max_tokens > 360 else 85,
+            trust_env=False,
+        )
         r.raise_for_status()
         result = r.json()
         if not result.get("done") or result.get("done_reason") == "length":

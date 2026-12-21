@@ -862,6 +862,27 @@ export function Modules(props: Props & { page: string; seed: string }) {
           )}
         </div>
       )}
+      {(page === "Finance" || page === "Forecasting") && (
+        <a
+          className="card between"
+          href={
+            page === "Finance" ? "/connected#finance" : "/connected#forecasting"
+          }
+        >
+          <span>
+            <strong>
+              {page === "Finance"
+                ? "Open the connected finance dashboard"
+                : "Forecast from recorded financial history"}
+            </strong>
+            <br />
+            <small>
+              PostgreSQL workspace · Separate sign-in for owners and admins
+            </small>
+          </span>
+          <ArrowRight />
+        </a>
+      )}
       {page === "Finance" && <Ledger {...props} />}
       {page === "Forecasting" && <Finance {...props} />}
       {docs && s.me === "demo" && (

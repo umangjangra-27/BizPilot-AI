@@ -7,8 +7,10 @@ from bizdb.models.finance import ForecastRun, SubscriptionRecord
 from bizdb.models.operations import Project, Task, Workflow
 
 from ..dependencies import Admin, Owner, Paging, Read
+from ..financial import Projection, Scenario
 from ..repository import collection, page
 from ..schemas import Named, Page, PlanStatus, Record, ServiceStatus, TaskOut
+from ..services.projections import forecast
 
 router = APIRouter()
 
@@ -31,6 +33,11 @@ def billing(c: Owner, p: Paging) -> Page[PlanStatus]:
 @router.get("/automation/workflows", tags=["automation"])
 def workflows(c: Admin, p: Paging) -> Page[Named]:
     return collection(c, Workflow, p)
+
+
+@router.post("/forecasting/runs", tags=["forecasting"])
+def run_scenario(c: Admin, data: Scenario) -> Projection:
+    return forecast(c, data)
 
 
 class Forecast(Record):

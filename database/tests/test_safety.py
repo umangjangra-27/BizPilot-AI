@@ -30,5 +30,5 @@ def test_forward_only(db):
     with psycopg.connect(url) as conn:
         assert (
             conn.execute("SELECT version_num FROM bizpilot.alembic_version").fetchone()[0]
-            == "0005_strategy"
+            == "0006_finance"
         )

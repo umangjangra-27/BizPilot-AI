@@ -11,6 +11,7 @@ import { Theme, Loading } from "./ui/common";
 import { AIOrb } from "./orb";
 import { ArrowLeft, LogOut, Plus, Download } from "lucide-react";
 import "./connected.css";
+const FinancialWorkspace = React.lazy(() => import("./financial"));
 const Planner = React.lazy(() => import("./planner"));
 const Intelligence = React.lazy(() => import("./intelligence"));
 
@@ -49,7 +50,7 @@ const sections = {
   "Business plans": "/business-plans",
   Research: "",
   Competitors: "",
-  Finance: "/finance/transactions",
+  Finance: "",
   Documents: "/documents",
   Reports: "/reports",
 };
@@ -387,13 +388,16 @@ function Board({
   protectPlan: (on: boolean) => void;
 }) {
   const [tab, select] = useState<Tab>(
-      location.hash.startsWith("#planner")
-        ? "Business plans"
-        : location.hash === "#research"
-          ? "Research"
-          : location.hash === "#competitors"
-            ? "Competitors"
-            : "Overview",
+      ["owner", "admin"].includes(space.role) &&
+        ["#finance", "#forecasting", "#analytics"].includes(location.hash)
+        ? "Finance"
+        : location.hash.startsWith("#planner")
+          ? "Business plans"
+          : location.hash === "#research"
+            ? "Research"
+            : location.hash === "#competitors"
+              ? "Competitors"
+              : "Overview",
     ),
     [rows, set] = useState<RecordItem[]>([]),
     [overview, stats] = useState<Overview>(),
@@ -440,18 +444,18 @@ function Board({
     }
   }
   async function load() {
-    if (tab === "Research" || tab === "Competitors" || tab === "Business plans")
+    if (
+      tab === "Research" ||
+      tab === "Competitors" ||
+      tab === "Business plans" ||
+      tab === "Finance"
+    )
       return;
     if (!path) {
       stats(await call(admin ? "/analytics/overview" : "/analytics/projects"));
       return;
     }
-    const extra =
-      tab === "Tasks"
-        ? "/projects"
-        : tab === "Finance"
-          ? "/finance/accounts"
-          : "";
+    const extra = tab === "Tasks" ? "/projects" : "";
     const [result, other] = await Promise.all([
       list(path, offset),
       extra
@@ -479,7 +483,7 @@ function Board({
         location.search +
         (t === "Business plans"
           ? "#planner"
-          : t === "Research" || t === "Competitors"
+          : t === "Research" || t === "Competitors" || t === "Finance"
             ? "#" + t.toLowerCase()
             : ""),
     );
@@ -540,21 +544,6 @@ function Board({
     } else {
       if (tab === "Tasks") data.project_id = val("project");
       if (tab === "Reports") data.body = val("body");
-      if (tab === "Finance") {
-        data = { description: title, amount: val("amount") };
-        if (!editing) {
-          data.account_id =
-            val("account") ||
-            links[0]?.id ||
-            (
-              await create("/finance/accounts", {
-                name: "Operating account",
-                currency: "INR",
-              })
-            ).id;
-          data.occurred_at = new Date().toISOString();
-        }
-      }
       await call(path + (editing ? "/" + editing.id : ""), {
         method: editing ? "PATCH" : "POST",
         body: data,
@@ -599,7 +588,11 @@ function Board({
             </button>
           ))}
       </nav>
-      {plan ? (
+      {finance && admin ? (
+        <React.Suspense fallback={<Loading />}>
+          <FinancialWorkspace space={space} api={api} />
+        </React.Suspense>
+      ) : plan ? (
         <React.Suspense fallback={<Loading />}>
           <Planner api={api} space={space} protect={protectPlan} />
         </React.Suspense>
@@ -714,7 +707,7 @@ function Board({
                   </label>
                 ) : (
                   <label>
-                    {finance ? "Description" : "Title"}
+                    Title
                     <input
                       name="title"
                       defaultValue={editing?.title || editing?.description}
@@ -733,37 +726,6 @@ function Board({
                         </option>
                       ))}
                     </select>
-                  </label>
-                )}
-                {finance && !editing && links.length > 0 && (
-                  <label>
-                    Account
-                    <select name="account">
-                      {links.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name} ({l.currency})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {finance && (
-                  <label>
-                    Amount (
-                    {editing
-                      ? links.find((l) => l.id === editing.account_id)
-                          ?.currency || "account currency"
-                      : links.length
-                        ? "account currency"
-                        : "INR"}
-                    , negative for expenses)
-                    <input
-                      type="number"
-                      step="0.01"
-                      required
-                      name="amount"
-                      defaultValue={editing?.amount}
-                    />
                   </label>
                 )}
                 {tab === "Reports" && (
@@ -804,11 +766,6 @@ function Board({
                 <h3>{r.title || r.description || r.file_name || r.name}</h3>
                 <strong>{r.status || r.upload_status || r.amount}</strong>
               </div>
-              {finance && (
-                <small>
-                  {links.find((l) => l.id === r.account_id)?.currency}
-                </small>
-              )}
               {r.body && <p className="result">{r.body}</p>}
               <div className="flex">
                 {chat && (
@@ -816,7 +773,7 @@ function Board({
                     Open conversation
                   </button>
                 )}
-                {write && (finance || tab === "Projects") && (
+                {write && tab === "Projects" && (
                   <button
                     disabled={busy}
                     onClick={() => {

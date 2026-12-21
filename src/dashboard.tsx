@@ -130,6 +130,11 @@ export function Dashboard({
           </small>
         </div>
         <div className="flex period-actions">
+          {analytics && (
+            <a className="soft" href="/connected#analytics">
+              Connected analytics ↗
+            </a>
+          )}
           <label className="period">
             <CalendarDays />
             Last {days} days

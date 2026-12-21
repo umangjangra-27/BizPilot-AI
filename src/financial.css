@@ -1,0 +1,342 @@
+.fin {
+  --edge: color-mix(in srgb, var(--line) 78%, #7b79d9);
+  font-size: 15px;
+  color: var(--ink);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.fin * {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.fin,
+.fin-stack,
+.fin-banner,
+.fin-grid,
+.fin-cards,
+.fin-controls {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  align-content: start;
+}
+.fin fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fin .fin-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.fin-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.fin h2,
+.fin h3,
+.fin p {
+  margin: 0;
+}
+.fin h2 {
+  color: white;
+  letter-spacing: -0.045em;
+  font-size: clamp(26px, 4vw, 36px);
+}
+.fin h3 {
+  font-size: 19px;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+.fin small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.fin svg.lucide {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.fin :is(.fin-tools, .fin-row, .fin-eyebrow, .fin-legend, button) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.fin-row {
+  justify-content: space-between;
+}
+.fin-banner {
+  isolation: isolate;
+  position: relative;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 92% 10%, #7340ad80, transparent 58%),
+    linear-gradient(120deg, #101932, #222657 75%, #302465);
+  overflow: hidden;
+  padding: clamp(18px, 3vw, 30px);
+  color: #fff;
+  box-shadow: 0 12px 24px #111b3212;
+}
+.fin-banner:before {
+  position: absolute;
+  content: "";
+  width: 55%;
+  height: 220%;
+  right: -8%;
+  top: -74%;
+  transform: rotate(-24deg);
+  z-index: -1;
+  background: repeating-radial-gradient(
+    ellipse at 64% 50%,
+    transparent 0 19px,
+    #c8bfff20 20px,
+    transparent 21px
+  );
+}
+.fin .fin-banner small,
+.fin-eyebrow {
+  color: #e2e4ff;
+}
+.fin-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  font-size: 11px;
+}
+.fin button {
+  justify-content: center;
+  padding: 10px 13px;
+  font-weight: 550;
+  min-height: 38px;
+}
+.fin .fin-banner button {
+  color: #f6f6ff;
+  background: #ffffff0d;
+  backdrop-filter: blur(7px);
+  border: 1px solid #ffffff26;
+}
+.fin .fin-banner button[aria-pressed="true"],
+.fin .fin-banner button:enabled:hover {
+  background: #f6f5ff;
+  color: #35347c;
+}
+.fin button[aria-pressed="true"],
+.fin-feedback,
+.fin .fin-history,
+.fin button:not(.primary):enabled:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+.fin .fin-feedback {
+  padding: 12px 16px;
+  border-radius: 12px;
+}
+.fin :focus-visible {
+  outline: 3px solid #8a8dfb;
+  outline-offset: 2px;
+}
+.fin-card,
+.fin-table {
+  padding: 19px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px #22204605;
+}
+.fin .fin-controls {
+  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+}
+.fin label {
+  font-size: 13px;
+  gap: 6px;
+}
+.fin .fin-question {
+  grid-column: span 2;
+}
+.fin :is(input, select) {
+  width: 100%;
+  margin: 0;
+  padding: 11px 12px;
+  border-radius: 9px;
+  min-height: 42px;
+  font-size: 14px;
+}
+.fin details.fin-card {
+  margin: 0;
+  max-width: none;
+  font-size: 14px;
+}
+.fin summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.fin details[open] > * + * {
+  margin-top: 16px;
+}
+.fin details p {
+  padding: 0;
+}
+.fin-cards .fin-card {
+  min-height: 142px;
+  display: grid;
+  gap: 12px;
+  align-self: stretch;
+  font-variant-numeric: tabular-nums;
+}
+.fin-cards .fin-card h3 {
+  font-size: clamp(20px, 2.3vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+}
+.fin-cards .fin-card svg {
+  color: var(--accent);
+  width: 20px;
+  height: 20px;
+}
+.fin-cards .fin-card:nth-child(3) {
+  background: linear-gradient(135deg, var(--surface), var(--tint));
+}
+.fin .fin-table {
+  overflow: auto;
+  max-height: 470px;
+  padding: 0;
+  box-shadow: none;
+  border-radius: 12px;
+}
+.fin .fin-table table {
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  border-collapse: collapse;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.fin .fin-table :is(td, th) {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+  color: var(--ink);
+  max-width: 320px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fin .fin-table th {
+  font-size: 12px;
+  background: var(--layer);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.fin .fin-table td {
+  min-width: 94px;
+}
+.fin .fin-table td:has(.fin-tools) {
+  min-width: 155px;
+}
+.fin .fin-table td button {
+  padding: 6px 9px;
+}
+.fin .fin-table p {
+  padding: 16px;
+}
+.fin .fin-negative {
+  color: color-mix(in srgb, var(--ink) 35%, #ea6554);
+}
+.fin .fin-positive {
+  color: color-mix(in srgb, var(--ink) 35%, #1caa94);
+}
+.fin progress {
+  accent-color: #7d6ce2;
+  height: 9px;
+  width: 100%;
+}
+.fin-chart {
+  overflow: hidden;
+}
+.fin-legend {
+  font-size: 12px;
+  gap: 15px;
+  margin-bottom: 10px;
+}
+.fin-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+.fin .fin-history {
+  justify-content: flex-start;
+  text-align: left;
+}
+@media (max-width: 850px) {
+  .fin-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fin .fin-question {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 560px) {
+  .fin button {
+    padding: 9px 10px;
+  }
+  .fin-card {
+    padding: 14px;
+  }
+  .fin-cards,
+  .fin .fin-tools {
+    gap: 8px;
+  }
+  .fin .fin-card h3 {
+    font-size: 17px;
+  }
+  .fin .fin-banner button {
+    font-size: 12px;
+  }
+  .fin .fin-cards .fin-card {
+    padding: 13px;
+    min-height: 118px;
+  }
+  .fin-cards .fin-card svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fin * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  .connected header,
+  .connected .cloud-head,
+  .connected nav,
+  .fin details,
+  .fin-banner,
+  .fin button,
+  .fin label,
+  .fin-feedback {
+    display: none !important;
+  }
+  .fin .fin-table {
+    max-height: none;
+    overflow: visible;
+  }
+  .fin-card {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+  .fin .fin-table :is(td, th) {
+    min-width: 0;
+    font-size: 10px;
+    padding: 5px;
+  }
+  .connected main {
+    width: 100%;
+  }
+}

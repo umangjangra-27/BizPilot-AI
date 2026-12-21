@@ -79,6 +79,12 @@ The repository contains three ways to run BizPilot. Each has its own identity an
 
 **Workspace access differs by version.** In the main app, an owner can add registered users in Settings. Members can edit shared records, including finances, files and conversations. Owners manage membership and workspace settings. The PostgreSQL service uses owner, admin, member and viewer roles with row-level security. Its private chats belong to individual users. See the [permission matrix](database/README.md) and [schema diagrams](database/SCHEMA.md).
 
+### Analytics, finance and forecasting
+
+In the connected workspace, owners and admins can [manage transactions](http://127.0.0.1:3000/connected#finance), preview a CSV, set budgets, and post recurring entries when due. [Analytics](http://127.0.0.1:3000/connected#analytics) shows actual income, expenses, sales, cash profit, project progress and period comparisons in one currency. Save a dated report or ask about spending. The optional local model selects the topic and the server calculates the answer.
+
+[Forecasting](http://127.0.0.1:3000/connected#forecasting) requires at least six consecutive complete months of activity. Projections and their assumptions stay separate from posted transactions. See the [finance setup, calculation rules and checks](database/FINANCE.md).
+
 ### Business planning and strategy
 
 [Open the planner](http://127.0.0.1:3000/connected#planner) to turn an idea into a 15-section plan. Preview local AI suggestions, revise one section at a time, map the business model, and convert SWOT findings into project tasks. Track goals and milestones, restore earlier versions and export PDF, DOCX or text. [Setup, API and verification](database/PLANNING.md).

@@ -30,8 +30,8 @@ def get(c, model, id, *conditions, lock=False):
     return row
 
 
-def create(c, model, **values):
-    row = model(workspace_id=c.wid, **values)
+def create(c, entity, **values):
+    row = entity(workspace_id=c.wid, **values)
     c.s.add(row)
     c.s.flush()
     return row

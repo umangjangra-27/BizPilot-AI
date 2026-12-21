@@ -104,18 +104,24 @@ erDiagram
 | Model | Table | Domain columns (optional marked with ?) |
 | --- | --- | --- |
 | FinancialAccount | financial_accounts | name, currency, archived_at? |
-| FinancialTransaction | financial_transactions | voided_at?, account_id, amount, occurred_at, description?, external_ref? |
-| Budget | budgets | account_id, category, amount, starts_on, ends_on |
+| FinancialTransaction | financial_transactions | voided_at?, account_id, amount, occurred_at, description?, external_ref?, category, notes?, project_id?, origin, import_key? |
+| Budget | budgets | account_id, category, amount, starts_on, ends_on, archived_at? |
 | SalesRecord | sales_records | transaction_id?, sold_at, amount, currency, product |
 | FinancialReport | financial_reports | starts_on, ends_on, summary |
 | ForecastRun | forecast_runs | report_id, horizon_months, model, predictions |
+| RecurringTransaction | recurring_transactions | account_id, project_id?, category, description, amount, frequency, next_on, archived_at? |
+| ForecastAssumption | forecast_assumptions | run_id, metric, adjustment_pct, buffer_pct |
 
 ~~~mermaid
 erDiagram
   financial_accounts ||--o{ financial_transactions : "account_id"
+  projects |o--o{ financial_transactions : "project_id"
   financial_accounts ||--o{ budgets : "account_id"
   financial_transactions |o--o{ sales_records : "transaction_id"
   financial_reports ||--o{ forecast_runs : "report_id"
+  financial_accounts ||--o{ recurring_transactions : "account_id"
+  projects |o--o{ recurring_transactions : "project_id"
+  forecast_runs ||--o{ forecast_assumptions : "run_id"
 ~~~
 
 ## Productivity

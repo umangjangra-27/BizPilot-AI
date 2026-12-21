@@ -107,6 +107,9 @@ class TaskOut(Record, TaskIn):
     pass
 
 
+CURRENCIES = "AED ARS AUD BDT BGN BHD BRL CAD CHF CLP CNY COP CZK DKK EGP EUR GBP HKD HUF IDR ILS INR JPY KES KRW KWD LKR MXN MYR NGN NOK NPR NZD OMR PHP PKR PLN QAR RON SAR SEK SGD THB TRY TWD UAH USD VND ZAR".split()
+
+
 class AccountIn(Model):
     name: Name
     currency: str = Field(pattern="^[A-Z]{3}$")
@@ -123,15 +126,35 @@ class EntryIn(Model):
     description: Name | None = None
     external_ref: Name | None = None
 
+    category: Name = "Uncategorized"
+    notes: str | None = Field(None, max_length=2000)
+    project_id: UUID | None = None
+    product: Name | None = None
 
-class EntryPatch(Patch):
+
+class EntryPatch(Model):
     amount: Money | None = None
     occurred_at: AwareDatetime | None = None
     description: Name | None = None
 
+    category: Name | None = None
+    external_ref: Name | None = None
+    project_id: UUID | None = None
+    product: Name | None = None
+    notes: str | None = Field(None, max_length=2000)
+
+    @model_validator(mode="after")
+    def changed(self):
+        if not self.model_fields_set or any(
+            getattr(self, k) is None
+            for k in self.model_fields_set & {"category", "amount", "occurred_at"}
+        ):
+            raise ValueError("Missing transaction changes")
+        return self
+
 
 class EntryOut(Record, EntryIn):
-    pass
+    origin: Literal["manual", "import"]
 
 
 class Total(Model):

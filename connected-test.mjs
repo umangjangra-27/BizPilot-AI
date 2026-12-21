@@ -95,325 +95,508 @@ try {
       /Completed\s+1/,
     );
     await click("Finance");
-    await p.locator("input[name=title]").fill("Sale");
-    await p.locator("input[type=number]").fill("62.50");
-    await click("Save");
+    await fill("Account name", "Operations");
+    await click("Create account");
+    await text("Account saved");
+    await fill("Description", "Sale");
+    await fill("Signed amount", "62.50");
+    await fill("Category", "Office");
+    await click("Save transaction");
     await text("Sale");
     await click("Edit");
-    await p.locator("input[type=number]").fill("87.25");
-    await click("Save changes");
-    await text("87.2500");
+    await fill("Signed amount", "87.25");
+    await click("Save correction");
+    await text("INR 87.25");
     await p.reload();
-    await text("INR 87.2500");
-    await click("Finance");
+    await text("INR 87.25");
     p.once("dialog", (d) => d.accept());
     await click("Delete");
-    await text("No saved records on this page.");
+    await text("No matching records.");
     step("Projects and ledger");
-    await click("Business plans");
-    await fill("Plan title", "Stationery");
-    await fill("Business idea", "A stationery subscription for small offices");
-    await click("Create plan");
-    await fill("Business name", "Stationery");
-    await fill("Target customers", "small offices");
-    await p.getByLabel("Business stage").selectOption("Planning");
-    const saved = () =>
-      p
-        .locator(".bp-saved")
-        .filter({ hasText: /^Saved/ })
-        .waitFor();
-    await saved();
-    if (process.env.PLAN_QA === "1") {
-      p.on("response", async (r) => {
-        if (r.url().endsWith("/generate"))
-          console.log(
-            "Plan preview",
-            r.status(),
-            r.ok() ? "validated" : (await r.json()).error,
-          );
-      });
-      await click("Generate plan");
-      await p
-        .getByText("Review AI suggestions", { exact: true })
-        .or(p.getByRole("alert"))
-        .first()
-        .waitFor({ timeout: 515000 });
-      await text("Review AI suggestions");
-      await click("Apply all 15 sections");
-      await saved();
-      await text("15 of 15 sections");
-      step("Generated all sections");
-      await click("Next section");
-      const untouched = await p.getByLabel("Section content").inputValue();
-      await click("Previous");
-      await click("Regenerate section");
-      await text("Review AI suggestions", 170000);
-      await click("Replace this section");
-      await saved();
-      await click("Next section");
-      assert.equal(
-        await p.getByLabel("Section content").inputValue(),
-        untouched,
-      );
-      await click("Previous");
-    } else await click("Plan");
-    await fill("Section content", "Updated office plan");
-    await saved();
-    await p.reload();
-    await click("Plan");
-    assert.equal(
-      await p.getByLabel("Section content").inputValue(),
-      "Updated office plan",
-    );
-    await click("SWOT");
-    if (process.env.PLAN_QA === "1") {
-      await click("Suggest SWOT");
-      await text("Review AI suggestions", 170000);
-      await click("Add suggestions");
-      await saved();
-      assert.equal(await p.getByLabel("Evidence or reasoning").count(), 4);
-    }
-    await fill("New Strengths", "Interview office managers");
-    await click("Add Strengths");
-    await saved();
-    await click("Create task");
-    await fill("Task title", "Interview office managers");
-    await click("Add task");
-    await text("Task created in Projects and Tasks");
-    await click("Canvas");
-    for (const item of ["Printing", "Delivery"]) {
-      await fill("New Key Activities", item);
-      await click("Add Key Activities");
-    }
-    await click("Move Key Activities down");
-    await saved();
-    await click("Roadmap");
-    await fill("New Short-term goal", "Book a trial");
-    await click("Add Short-term goal");
-    await fill("Milestone date", "2027-03-01");
-    await fill("New Milestones", "Deliver first box");
-    await click("Add Milestones");
-    await saved();
-    await p.getByLabel("Plan status").selectOption("finalized");
-    await saved();
-    await click("History");
-    await p.locator(".bp-outline button").first().click();
-    await text("Updated office plan");
-    await click("Canvas");
-    assert.equal(
-      await p.getByLabel("Key Activities 1", { exact: true }).inputValue(),
-      "Delivery",
-    );
-    for (const width of [390, 820, 1440]) {
-      await p.setViewportSize({ width, height: 950 });
-      assert.ok(
-        await p.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth + 1,
-        ),
-        "Planner overflow " + width,
-      );
-      if (process.env.PLAN_QA === "1") {
-        await p.evaluate(() => window.scrollTo(0, 0));
-        await p.screenshot({ path: "database/.local/plan-" + width + ".png" });
+    if (process.env.FINANCE_QA === "1") {
+      const now = new Date();
+      const month = (offset) =>
+        new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1))
+          .toISOString()
+          .slice(0, 10);
+      const rows = [
+        "date,amount,currency,category,description,reference,product",
+      ];
+      for (let i = 0; i < 6; i++) {
+        rows.push(
+          [
+            month(6 - i),
+            100 + i * 10,
+            "INR",
+            "Retail",
+            "Subscription",
+            "R" + i,
+            "Boxes",
+          ].join(","),
+        );
+        rows.push(
+          [
+            month(6 - i),
+            -20 - i + [1, -2, 1, 0, 0, 0][i],
+            "INR",
+            "Supplies",
+            "Postage",
+            "E" + i,
+            "",
+          ].join(","),
+        );
       }
-    }
-    await click("Plan");
-    if (process.env.PLAN_QA === "1")
-      await p.screenshot({ path: "database/.local/plan-editor.png" });
-    for (const [label, signature] of [
-      ["PDF", "%PDF"],
-      ["DOCX", "PK"],
-      ["TXT", "Stationery"],
-    ]) {
-      const download = p.waitForEvent("download");
-      await click(label);
-      assert.ok(
-        (await readFile(await (await download).path()))
-          .toString("utf8")
-          .startsWith(signature),
+      await text("Import CSV");
+      await p.locator("summary").filter({ hasText: "Import CSV" }).click();
+      const upload = async (data) =>
+        p
+          .locator("input[type=file]")
+          .setInputFiles({
+            name: "data.csv",
+            mimeType: "text/csv",
+            buffer: Buffer.from(data.join("\n")),
+          });
+      await upload([...rows, rows[1]]);
+      await click("Validate CSV");
+      await text("Duplicate transaction or reference");
+      assert.equal(
+        await p.getByRole("button", { name: "Confirm import" }).count(),
+        0,
       );
-    }
-    await click("Tasks");
-    await text("Interview office managers");
-    step("Planner autosave, tasks and exports");
-    if (!["1", "editor"].includes(process.env.PLAN_QA)) {
-      await click("Research");
-      await click("quick · 1");
-      await fill("Research question", "small business management");
-      await click("Search and save");
+      await upload(rows);
+      await click("Validate CSV");
+      await click("Confirm import");
+      await text("12 transactions imported");
+      const download = p.waitForEvent("download");
+      await click("Export CSV");
+      assert.ok(
+        (await readFile(await (await download).path(), "utf8")).includes(
+          "Postage",
+        ),
+      );
+      await click("Budgets");
+      await fill("Category", "Supplies");
+      await fill("Budget amount", "180");
+      await fill("Start date", month(6));
+      await fill("End date", month(0));
+      await click("Save budget");
+      await text("Budget saved");
+      await text("45.00 remaining");
+      await click("Recurring");
+      await fill("Description", "Tools");
+      await fill("Category", "Supplies");
+      await fill("Signed amount", "-15");
+      await click("Save definition");
+      await text("Recurring definition saved");
+      await click("Analytics");
+      await text("Cash flow");
       await p
-        .getByText(/https:\/\/doi.org/)
-        .first()
-        .waitFor({ timeout: 30000 });
-      await text("Executive summary", 95000);
-      await click("Edit report");
-      await fill("Findings and notes", "Follow up with independent studies");
-      await click("Save report");
-      await text("Follow up with independent studies");
-      await exportFile("https://doi.org/");
-      await p.reload();
-      await click("Research");
-      await fill("Search reports", "independent studies");
-      await click("Find reports");
-      await p
-        .getByRole("button", { name: /small business management/i })
-        .first()
-        .click();
-      await text("Follow up with independent studies");
-      await text("Executive summary");
+        .locator(".fin-cards h3")
+        .filter({ hasText: /^615\.00$/ })
+        .waitFor();
+      assert.ok((await p.locator(".fin-chart svg").count()) > 0);
+      await click("Yearly");
+      await click("Monthly");
       for (const width of [390, 820, 1440]) {
-        await p.setViewportSize({ width, height: 900 });
+        await p.setViewportSize({ width, height: 1000 });
         assert.ok(
           await p.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth + 1,
           ),
-          "Research overflow " + width,
+          "Finance overflow " + width,
         );
-        if (process.env.RESEARCH_SCREENSHOTS === "1") {
+        await p
+          .locator(".fin-banner")
+          .evaluate((el) => el.scrollIntoView({ block: "start" }));
+        await p.screenshot({
+          path: "database/.local/finance-" + width + ".png",
+        });
+      }
+      await click("Use dark theme");
+      await p.locator(".fin-filters summary").click();
+      await p.getByLabel("Filter category").selectOption("Supplies");
+      await click("Apply filters");
+      await p
+        .locator(".fin-cards h3")
+        .filter({ hasText: /^-135\.00$/ })
+        .waitFor();
+      await p.getByLabel("Filter category").selectOption("");
+      await click("Apply filters");
+      await p
+        .locator(".fin-cards h3")
+        .filter({ hasText: /^615\.00$/ })
+        .waitFor();
+      await p.locator(".fin-filters summary").click();
+      await p
+        .locator(".fin-banner")
+        .evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await p.screenshot({ path: "database/.local/finance-dark.png" });
+      await click("Use light theme");
+      await click("Financial reports");
+      await click("Save report");
+      await text("Financial report saved");
+      await click("Forecasting");
+      await click("Run forecast");
+      await text("Scenario saved separately from actuals");
+      await p
+        .locator(".fin td:visible")
+        .filter({ hasText: /^160\.00$/ })
+        .first()
+        .waitFor();
+      await p.getByLabel("Metric").selectOption("expenses");
+      await click("Run forecast");
+      await text("Scenario saved separately from actuals");
+      await p
+        .locator(".fin td:visible")
+        .filter({ hasText: /^26\.00$/ })
+        .first()
+        .waitFor();
+      await text("95% prediction interval");
+      await click("AI insights");
+      await fill(
+        "Finance question",
+        "Which categories contribute most to spending?",
+      );
+      await click("Ask about this period");
+      await p
+        .locator(".fin h3")
+        .filter({ hasText: /Supplies.*135/ })
+        .first()
+        .waitFor({ timeout: 95000 });
+      console.log(
+        "Finance insights source",
+        await p
+          .locator(".fin small")
+          .filter({ hasText: /transactions/ })
+          .first()
+          .textContent(),
+      );
+      await p.reload();
+      await click("Forecasting");
+      await p
+        .locator(".fin-history")
+        .filter({ hasText: /Revenue/ })
+        .first()
+        .click();
+      await p
+        .locator(".fin td:visible")
+        .filter({ hasText: /^160\.00$/ })
+        .first()
+        .waitFor();
+      step(
+        "Import, budgets, recurring, analytics, reports, forecasting and insights",
+      );
+    } else {
+      await click("Business plans");
+      await fill("Plan title", "Stationery");
+      await fill(
+        "Business idea",
+        "A stationery subscription for small offices",
+      );
+      await click("Create plan");
+      await fill("Business name", "Stationery");
+      await fill("Target customers", "small offices");
+      await p.getByLabel("Business stage").selectOption("Planning");
+      const saved = () =>
+        p
+          .locator(".bp-saved")
+          .filter({ hasText: /^Saved/ })
+          .waitFor();
+      await saved();
+      if (process.env.PLAN_QA === "1") {
+        p.on("response", async (r) => {
+          if (r.url().endsWith("/generate"))
+            console.log(
+              "Plan preview",
+              r.status(),
+              r.ok() ? "validated" : (await r.json()).error,
+            );
+        });
+        await click("Generate plan");
+        await p
+          .getByText("Review AI suggestions", { exact: true })
+          .or(p.getByRole("alert"))
+          .first()
+          .waitFor({ timeout: 515000 });
+        await text("Review AI suggestions");
+        await click("Apply all 15 sections");
+        await saved();
+        await text("15 of 15 sections");
+        step("Generated all sections");
+        await click("Next section");
+        const untouched = await p.getByLabel("Section content").inputValue();
+        await click("Previous");
+        await click("Regenerate section");
+        await text("Review AI suggestions", 170000);
+        await click("Replace this section");
+        await saved();
+        await click("Next section");
+        assert.equal(
+          await p.getByLabel("Section content").inputValue(),
+          untouched,
+        );
+        await click("Previous");
+      } else await click("Plan");
+      await fill("Section content", "Updated office plan");
+      await saved();
+      await p.reload();
+      await click("Plan");
+      assert.equal(
+        await p.getByLabel("Section content").inputValue(),
+        "Updated office plan",
+      );
+      await click("SWOT");
+      if (process.env.PLAN_QA === "1") {
+        await click("Suggest SWOT");
+        await text("Review AI suggestions", 170000);
+        await click("Add suggestions");
+        await saved();
+        assert.equal(await p.getByLabel("Evidence or reasoning").count(), 4);
+      }
+      await fill("New Strengths", "Interview office managers");
+      await click("Add Strengths");
+      await saved();
+      await click("Create task");
+      await fill("Task title", "Interview office managers");
+      await click("Add task");
+      await text("Task created in Projects and Tasks");
+      await click("Canvas");
+      for (const item of ["Printing", "Delivery"]) {
+        await fill("New Key Activities", item);
+        await click("Add Key Activities");
+      }
+      await click("Move Key Activities down");
+      await saved();
+      await click("Roadmap");
+      await fill("New Short-term goal", "Book a trial");
+      await click("Add Short-term goal");
+      await fill("Milestone date", "2027-03-01");
+      await fill("New Milestones", "Deliver first box");
+      await click("Add Milestones");
+      await saved();
+      await p.getByLabel("Plan status").selectOption("finalized");
+      await saved();
+      await click("History");
+      await p.locator(".bp-outline button").first().click();
+      await text("Updated office plan");
+      await click("Canvas");
+      assert.equal(
+        await p.getByLabel("Key Activities 1", { exact: true }).inputValue(),
+        "Delivery",
+      );
+      for (const width of [390, 820, 1440]) {
+        await p.setViewportSize({ width, height: 950 });
+        assert.ok(
+          await p.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+          "Planner overflow " + width,
+        );
+        if (process.env.PLAN_QA === "1") {
           await p.evaluate(() => window.scrollTo(0, 0));
           await p.screenshot({
-            path: "database/.local/research-" + width + ".png",
+            path: "database/.local/plan-" + width + ".png",
           });
         }
       }
-      step("Crossref export");
-      await click("Competitors");
-      for (const name of ["North Studio", "South Studio"]) {
-        if (name === "North Studio") {
-          await click("Discover competitors");
-          await click("quick · 1");
-          await fill("Research question", "Studio products");
-          await click("Search and save");
-          await text("Executive summary", 95000);
-          await click("Review candidate");
-        } else await click("Add competitor");
-        await fill("Company name", name);
-        await fill("Product name", "Launch");
+      await click("Plan");
+      if (process.env.PLAN_QA === "1")
+        await p.screenshot({ path: "database/.local/plan-editor.png" });
+      for (const [label, signature] of [
+        ["PDF", "%PDF"],
+        ["DOCX", "PK"],
+        ["TXT", "Stationery"],
+      ]) {
+        const download = p.waitForEvent("download");
+        await click(label);
+        assert.ok(
+          (await readFile(await (await download).path()))
+            .toString("utf8")
+            .startsWith(signature),
+        );
+      }
+      await click("Tasks");
+      await text("Interview office managers");
+      step("Planner autosave, tasks and exports");
+      if (!["1", "editor"].includes(process.env.PLAN_QA)) {
+        await click("Research");
+        await click("quick · 1");
+        await fill("Research question", "small business management");
+        await click("Search and save");
+        await p
+          .getByText(/https:\/\/doi.org/)
+          .first()
+          .waitFor({ timeout: 30000 });
+        await text("Executive summary", 95000);
+        await click("Edit report");
+        await fill("Findings and notes", "Follow up with independent studies");
+        await click("Save report");
+        await text("Follow up with independent studies");
+        await exportFile("https://doi.org/");
+        await p.reload();
+        await click("Research");
+        await fill("Search reports", "independent studies");
+        await click("Find reports");
+        await p
+          .getByRole("button", { name: /small business management/i })
+          .first()
+          .click();
+        await text("Follow up with independent studies");
+        await text("Executive summary");
+        for (const width of [390, 820, 1440]) {
+          await p.setViewportSize({ width, height: 900 });
+          assert.ok(
+            await p.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth + 1,
+            ),
+            "Research overflow " + width,
+          );
+          if (process.env.RESEARCH_SCREENSHOTS === "1") {
+            await p.evaluate(() => window.scrollTo(0, 0));
+            await p.screenshot({
+              path: "database/.local/research-" + width + ".png",
+            });
+          }
+        }
+        step("Crossref export");
+        await click("Competitors");
+        for (const name of ["North Studio", "South Studio"]) {
+          if (name === "North Studio") {
+            await click("Discover competitors");
+            await click("quick · 1");
+            await fill("Research question", "Studio products");
+            await click("Search and save");
+            await text("Executive summary", 95000);
+            await click("Review candidate");
+          } else await click("Add competitor");
+          await fill("Company name", name);
+          await fill("Product name", "Launch");
+          await fill(
+            "Features, comma separated",
+            name === "North Studio" ? "Search, Calendar" : "Search",
+          );
+          if (name === "North Studio") {
+            await fill("Public price, exact quote", "$25");
+            await p
+              .locator('select[name="ref0"]')
+              .selectOption({ label: "North Studio plans" });
+          }
+          await click("Save competitor");
+          await text("Profile saved");
+          if (name === "North Studio") {
+            await click("Research competitor");
+            await p
+              .getByRole("button", { name: /Studio products/ })
+              .first()
+              .click();
+            await click("Save research snapshot");
+            await text("SWOT · AI interpretation", 95000);
+            await text("Research snapshot saved");
+          }
+          await p.getByLabel("Compare " + name, { exact: true }).check();
+        }
+        await click("Compare and save (2)");
+        await text("Potential advantages");
+        await text("$25");
+        for (const width of [390, 820, 1440]) {
+          await p.setViewportSize({ width, height: 900 });
+          assert.ok(
+            await p.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth + 1,
+            ),
+            "Comparison overflow " + width,
+          );
+        }
+        if (process.env.RESEARCH_SCREENSHOTS === "1") {
+          await p.evaluate(() => window.scrollTo(0, 0));
+          await p.screenshot({ path: "database/.local/compare.png" });
+        }
+        await click("Research");
+        await click("Competitors");
+        await p
+          .getByRole("button", { name: /North Studio.*South Studio/ })
+          .first()
+          .click();
+        await text("Market gap questions");
+        step("Competitor comparison");
+        await click("Reports");
+        await fill("Title", "Q1");
+        await fill("Report text", "Project status summary");
+        await click("Save");
+        await exportFile("Project status summary");
+        await click("Documents");
+        await p.locator("input[type=file]").setInputFiles({
+          name: "notes.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from(
+            "A stationery studio sells pencils to three offices. The next order is due Monday.",
+          ),
+        });
+        await click("Upload");
+        await click("Summarize locally");
+        await p.getByText(/Document summary/).waitFor({ timeout: 90000 });
+        await p.reload();
+        await click("Documents");
+        await click("View result");
+        await p.getByText(/Document summary/).waitFor();
+        p.once("dialog", (d) => d.accept());
+        await click("Delete");
+        await text("No saved records on this page.");
+        step("Local document analysis");
+        await click("Assistant");
+        await fill("Message", "What is the task count? Answer in a sentence.");
+        const started = performance.now();
+        await click("Send");
+        await p.locator('[data-state="streaming"]').waitFor({ timeout: 90000 });
+        console.log(
+          "Time to partial response ms",
+          Math.round(performance.now() - started),
+        );
+        await p
+          .locator(".result strong")
+          .filter({ hasText: "Assistant" })
+          .waitFor({ timeout: 90000 });
+        console.log(
+          "First turn completed ms",
+          Math.round(performance.now() - started),
+        );
+        await p.reload();
+        await click("Assistant");
+        await click("Open conversation");
+        await text("What is the task count? Answer in a sentence.");
+        await fill("Message", "How many are complete? Reply briefly.");
+        await click("Send");
+        await p.locator(".result strong").nth(3).waitFor({ timeout: 90000 });
+        step("Local chat and continuation");
         await fill(
-          "Features, comma separated",
-          name === "North Studio" ? "Search, Calendar" : "Search",
+          "Message",
+          "List 20 simple project management tips with examples.",
         );
-        if (name === "North Studio") {
-          await fill("Public price, exact quote", "$25");
-          await p
-            .locator('select[name="ref0"]')
-            .selectOption({ label: "North Studio plans" });
+        await click("Send");
+        await click("Stop");
+        await p.getByRole("alert").waitFor();
+        await p.reload();
+        await click("Assistant");
+        await click("Open conversation");
+        await p.locator(".result strong").nth(3).waitFor();
+        assert.equal(await p.locator(".result strong").count(), 4);
+        for (const width of [820, 390]) {
+          await p.setViewportSize({ width, height: 880 });
+          assert.ok(
+            await p.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          );
         }
-        await click("Save competitor");
-        await text("Profile saved");
-        if (name === "North Studio") {
-          await click("Research competitor");
-          await p
-            .getByRole("button", { name: /Studio products/ })
-            .first()
-            .click();
-          await click("Save research snapshot");
-          await text("SWOT · AI interpretation", 95000);
-          await text("Research snapshot saved");
-        }
-        await p.getByLabel("Compare " + name, { exact: true }).check();
+        await click("Log out");
+        await text("Sign in");
+        await fill("Email", "test@example.invalid");
+        await fill("Password", "sample-password");
+        await click("Sign in");
+        await text("Completed");
+        await click("Log out");
+        await text("Sign in");
       }
-      await click("Compare and save (2)");
-      await text("Potential advantages");
-      await text("$25");
-      for (const width of [390, 820, 1440]) {
-        await p.setViewportSize({ width, height: 900 });
-        assert.ok(
-          await p.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth + 1,
-          ),
-          "Comparison overflow " + width,
-        );
-      }
-      if (process.env.RESEARCH_SCREENSHOTS === "1") {
-        await p.evaluate(() => window.scrollTo(0, 0));
-        await p.screenshot({ path: "database/.local/compare.png" });
-      }
-      await click("Research");
-      await click("Competitors");
-      await p
-        .getByRole("button", { name: /North Studio.*South Studio/ })
-        .first()
-        .click();
-      await text("Market gap questions");
-      step("Competitor comparison");
-      await click("Reports");
-      await fill("Title", "Q1");
-      await fill("Report text", "Project status summary");
-      await click("Save");
-      await exportFile("Project status summary");
-      await click("Documents");
-      await p.locator("input[type=file]").setInputFiles({
-        name: "notes.txt",
-        mimeType: "text/plain",
-        buffer: Buffer.from(
-          "A stationery studio sells pencils to three offices. The next order is due Monday.",
-        ),
-      });
-      await click("Upload");
-      await click("Summarize locally");
-      await p.getByText(/Document summary/).waitFor({ timeout: 90000 });
-      await p.reload();
-      await click("Documents");
-      await click("View result");
-      await p.getByText(/Document summary/).waitFor();
-      p.once("dialog", (d) => d.accept());
-      await click("Delete");
-      await text("No saved records on this page.");
-      step("Local document analysis");
-      await click("Assistant");
-      await fill("Message", "What is the task count? Answer in a sentence.");
-      const started = performance.now();
-      await click("Send");
-      await p.locator('[data-state="streaming"]').waitFor({ timeout: 90000 });
-      console.log(
-        "Time to partial response ms",
-        Math.round(performance.now() - started),
-      );
-      await p
-        .locator(".result strong")
-        .filter({ hasText: "Assistant" })
-        .waitFor({ timeout: 90000 });
-      console.log(
-        "First turn completed ms",
-        Math.round(performance.now() - started),
-      );
-      await p.reload();
-      await click("Assistant");
-      await click("Open conversation");
-      await text("What is the task count? Answer in a sentence.");
-      await fill("Message", "How many are complete? Reply briefly.");
-      await click("Send");
-      await p.locator(".result strong").nth(3).waitFor({ timeout: 90000 });
-      step("Local chat and continuation");
-      await fill(
-        "Message",
-        "List 20 simple project management tips with examples.",
-      );
-      await click("Send");
-      await click("Stop");
-      await p.getByRole("alert").waitFor();
-      await p.reload();
-      await click("Assistant");
-      await click("Open conversation");
-      await p.locator(".result strong").nth(3).waitFor();
-      assert.equal(await p.locator(".result strong").count(), 4);
-      for (const width of [820, 390]) {
-        await p.setViewportSize({ width, height: 880 });
-        assert.ok(
-          await p.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-        );
-      }
-      await click("Log out");
-      await text("Sign in");
-      await fill("Email", "test@example.invalid");
-      await fill("Password", "sample-password");
-      await click("Sign in");
-      await text("Completed");
-      await click("Log out");
-      await text("Sign in");
     }
     assert.deepEqual(errors, []);
   } catch (e) {

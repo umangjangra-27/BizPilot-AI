@@ -125,6 +125,23 @@ def test_connected(cluster, monkeypatch):
                 ["node", "connected-test.mjs"], env=env, cwd=root.parent, timeout=950, check=True
             )
             with psycopg.connect(url) as c:
+                if os.getenv("FINANCE_QA") == "1":
+                    assert (
+                        c.execute(
+                            "SELECT count(*) FROM bizpilot.financial_transactions WHERE voided_at IS NULL"
+                        ).fetchone()[0]
+                        == 12
+                    )
+                    assert (
+                        c.execute("SELECT count(*) FROM bizpilot.forecast_assumptions").fetchone()[0]
+                        == 2
+                    )
+                    assert c.execute("SELECT count(*) FROM bizpilot.sales_records").fetchone()[0] == 6
+                    assert (
+                        c.execute("SELECT count(*) FROM bizpilot.recurring_transactions").fetchone()[0]
+                        == 1
+                    )
+                    return
                 assert (
                     c.execute(
                         "SELECT count(*) FROM bizpilot.business_plans WHERE status='finalized'"

@@ -149,13 +149,11 @@ try {
       await text("Import CSV");
       await p.locator("summary").filter({ hasText: "Import CSV" }).click();
       const upload = async (data) =>
-        p
-          .locator("input[type=file]")
-          .setInputFiles({
-            name: "data.csv",
-            mimeType: "text/csv",
-            buffer: Buffer.from(data.join("\n")),
-          });
+        p.locator("input[type=file]").setInputFiles({
+          name: "data.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from(data.join("\n")),
+        });
       await upload([...rows, rows[1]]);
       await click("Validate CSV");
       await text("Duplicate transaction or reference");
@@ -283,6 +281,31 @@ try {
         .filter({ hasText: /^160\.00$/ })
         .first()
         .waitFor();
+      await click("Log out");
+      await text("Sign in to BizPilot AI");
+      await click("Forgot password?");
+      await fill("Email", "test@example.invalid");
+      await click("Send reset link");
+      await text(
+        "If the email is registered, open the reset link in this browser.",
+      );
+      await p.goto(FRONTEND_ORIGIN + "/connected?code=isolated-test-code");
+      await text("Choose a new password");
+      await fill("New password", "new-test-password");
+      await click("Update password");
+      await text("Password updated. Sign in with your new password.");
+      await fill("Email", "test@example.invalid");
+      await fill("Password", "new-test-password");
+      await click("Sign in");
+      await click("Finance");
+      await click("Analytics");
+      await p
+        .locator(".fin-cards h3")
+        .filter({ hasText: /^615\.00$/ })
+        .waitFor();
+      step(
+        "Sign out, password recovery and saved finance data after signing in",
+      );
       step(
         "Import, budgets, recurring, analytics, reports, forecasting and insights",
       );

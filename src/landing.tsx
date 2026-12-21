@@ -91,7 +91,7 @@ export default function Landing({
   const entry = accounts
     ? "signup"
     : import.meta.env.CONNECTED_AVAILABLE
-      ? "connected"
+      ? "signup"
       : "demo";
   const nav = (
     <>
@@ -112,7 +112,9 @@ export default function Landing({
         <nav>{nav}</nav>
         <div className="actions">
           <Theme />
-          {accounts && <button onClick={() => open("login")}>Log in</button>}
+          {entry !== "demo" && (
+            <button onClick={() => open("login")}>Log in</button>
+          )}
           <Button onClick={() => open(entry)}>
             {entry === "demo" ? "Open demo" : "Get started"} <ArrowRight />
           </Button>

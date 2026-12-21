@@ -74,7 +74,9 @@ export default function Connected() {
   const [session, setSession] = useState<Session>(),
     [user, setUser] = useState(""),
     [offline, setOffline] = useState(""),
-    [signup, setSignup] = useState(false),
+    [signup, setSignup] = useState(location.hash === "#signup"),
+    [forgot, setForgot] = useState(location.hash === "#forgot-password"),
+    [recovering, setRecovering] = useState(false),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   useEffect(() => {
@@ -91,14 +93,39 @@ export default function Connected() {
       if (!active) return;
       const client = createClient(config.auth, config.key, {
         auth: {
-          storage: sessionStorage,
+          // Allow confirmation in a second tab. Only the PKCE verifier crosses tabs.
+          storage: {
+            getItem: (key) =>
+              (key.endsWith("-code-verifier")
+                ? localStorage
+                : sessionStorage
+              ).getItem(key),
+            setItem: (key, val) =>
+              (key.endsWith("-code-verifier")
+                ? localStorage
+                : sessionStorage
+              ).setItem(key, val),
+            removeItem: (key) =>
+              (key.endsWith("-code-verifier")
+                ? localStorage
+                : sessionStorage
+              ).removeItem(key),
+          },
           storageKey: "bizpilot-session",
+          flowType: "pkce",
           detectSessionInUrl: false,
         },
       });
-      const { data } = client.auth.onAuthStateChange((_, s) =>
-        setUser(s?.user.id || ""),
-      );
+      const { data } = client.auth.onAuthStateChange((event, s) => {
+        if (event === "PASSWORD_RECOVERY") setRecovering(true);
+        if (!s) setRecovering(false);
+        if (s && ["#signup", "#forgot-password"].includes(location.hash)) {
+          window.history.replaceState(null, "", location.pathname);
+          setSignup(false);
+          setForgot(false);
+        }
+        setUser(s?.user.id || "");
+      });
       cleanup = () => data.subscription.unsubscribe();
       const api = createV1Client(
         {
@@ -111,7 +138,16 @@ export default function Connected() {
         },
         config.api,
       );
-      setSession({ client, api });
+      const params = new URLSearchParams(location.search);
+      const code = params.get("code");
+      if (code || params.has("error") || location.hash.includes("error=")) {
+        window.history.replaceState(null, "", location.pathname);
+        if (!code || (await client.auth.exchangeCodeForSession(code)).error)
+          setNotice(
+            "This link has expired or was opened in a different browser. Request a new link in this browser.",
+          );
+      }
+      if (active) setSession({ client, api });
     })().catch((e) => setOffline(failure(e)));
     return () => {
       active = false;
@@ -132,6 +168,56 @@ export default function Connected() {
       </Shell>
     );
   if (!session) return <Loading />;
+  if (user && recovering)
+    return (
+      <Shell>
+        <form
+          className="card stack narrow"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const password = String(
+              new FormData(e.currentTarget).get("password"),
+            );
+            setBusy(true);
+            setNotice("");
+            try {
+              const { error } = await session.client.auth.updateUser({
+                password,
+              });
+              if (error) throw error;
+              const logout = await session.client.auth.signOut({
+                scope: "local",
+              });
+              if (logout.error) throw logout.error;
+              setRecovering(false);
+              setForgot(false);
+              setSignup(false);
+              setNotice("Password updated. Sign in with your new password.");
+            } catch (e) {
+              setNotice(failure(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <h2>Choose a new password</h2>
+          <label>
+            New password
+            <input
+              name="password"
+              type="password"
+              minLength={10}
+              autoComplete="new-password"
+              required
+            />
+          </label>
+          {notice && <p role="status">{notice}</p>}
+          <button className="primary" disabled={busy}>
+            {busy ? "Saving…" : "Update password"}
+          </button>
+        </form>
+      </Shell>
+    );
   if (user)
     return (
       <Shell>
@@ -152,13 +238,28 @@ export default function Connected() {
             password: String(form.get("password")),
           };
           try {
+            const redirectTo = location.origin + "/connected";
+            if (forgot) {
+              const reset = await session.client.auth.resetPasswordForEmail(
+                input.email,
+                { redirectTo },
+              );
+              if (reset.error) throw reset.error;
+              setNotice(
+                "If the email is registered, open the reset link in this browser.",
+              );
+              return;
+            }
             const result = signup
-              ? await session.client.auth.signUp(input)
+              ? await session.client.auth.signUp({
+                  ...input,
+                  options: { emailRedirectTo: redirectTo },
+                })
               : await session.client.auth.signInWithPassword(input);
             if (result.error) throw result.error;
             if (!result.data.session)
               setNotice(
-                "Check your email for a confirmation link, then sign in.",
+                "Check your email and open the confirmation link in this browser.",
               );
           } catch (err) {
             setNotice(failure(err));
@@ -167,35 +268,73 @@ export default function Connected() {
           }
         }}
       >
-        <h2>{signup ? "Create account" : "PostgreSQL workspace"}</h2>
-        <p>Use your Supabase account for this workspace.</p>
+        <h2>
+          {forgot
+            ? "Reset your password"
+            : signup
+              ? "Create account"
+              : "Sign in to BizPilot AI"}
+        </h2>
+        <p>
+          {forgot
+            ? "Enter the email address you used to sign up."
+            : signup
+              ? "Create a private workspace to save your projects, plans and financial records."
+              : "Access your saved workspaces with your email and password."}
+        </p>
         <label>
           Email
           <input name="email" type="email" autoComplete="email" required />
         </label>
-        <label>
-          Password
-          <input
-            type="password"
-            autoComplete={signup ? "new-password" : "current-password"}
-            name="password"
-            minLength={10}
-            required
-          />
-        </label>
-        {notice && <p role="alert">{notice}</p>}
+        {!forgot && (
+          <label>
+            Password
+            <input
+              type="password"
+              autoComplete={signup ? "new-password" : "current-password"}
+              name="password"
+              minLength={10}
+              required
+            />
+          </label>
+        )}
+        {notice && <p role="status">{notice}</p>}
         <button disabled={busy} className="primary">
-          {signup ? "Register" : "Sign in"}
+          {busy
+            ? "Please wait…"
+            : forgot
+              ? "Send reset link"
+              : signup
+                ? "Register"
+                : "Sign in"}
         </button>
         <button
           type="button"
           onClick={() => {
-            setSignup(!signup);
+            setSignup(!forgot && !signup);
+            setForgot(false);
+            window.history.replaceState(
+              null,
+              "",
+              location.pathname + (!forgot && !signup ? "#signup" : ""),
+            );
             setNotice("");
           }}
         >
-          {signup ? "Back to sign in" : "Create account"}
+          {signup || forgot ? "Back to sign in" : "Create account"}
         </button>
+        {!signup && !forgot && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setForgot(true);
+              setNotice("");
+            }}
+          >
+            Forgot password?
+          </button>
+        )}
         {import.meta.env.ACCOUNTS_AVAILABLE && (
           <a href="/login">Use existing workspace</a>
         )}

@@ -762,7 +762,12 @@ function Router() {
                 replace
                 to={
                   import.meta.env.CONNECTED_AVAILABLE
-                    ? "/connected"
+                    ? "/connected" +
+                      (mode === "signup"
+                        ? "#signup"
+                        : mode === "forgot-password"
+                          ? "#forgot-password"
+                          : "")
                     : "/demo/overview"
                 }
               />
@@ -770,7 +775,17 @@ function Router() {
           }
         />
       ))}
-      <Route path="/app/:view" element={<ProtectedRoute />} />
+      <Route
+        path="/app/:view"
+        element={
+          !import.meta.env.ACCOUNTS_AVAILABLE &&
+          import.meta.env.CONNECTED_AVAILABLE ? (
+            <Navigate to="/connected" replace />
+          ) : (
+            <ProtectedRoute />
+          )
+        }
+      />
       <Route path="/demo/:view" element={<App initial={demo} />} />
       <Route path="*" element={<Missing />} />
     </Routes>

@@ -87,12 +87,18 @@ export default function Landing({
 }) {
   const [menu, toggle] = useState(false),
     [story, pick] = useState(0);
+  const accounts = import.meta.env.ACCOUNTS_AVAILABLE;
+  const entry = accounts
+    ? "signup"
+    : import.meta.env.CONNECTED_AVAILABLE
+      ? "connected"
+      : "demo";
   const nav = (
     <>
       <a href="#features">Features</a>
       <button onClick={() => open("demo")}>Try demo</button>
       <a href="#solutions">Solutions</a>
-      <a href="#pricing">Pricing</a>
+      {accounts && <a href="#pricing">Pricing</a>}
       <a href="#faq">FAQ</a>
     </>
   );
@@ -106,9 +112,9 @@ export default function Landing({
         <nav>{nav}</nav>
         <div className="actions">
           <Theme />
-          <button onClick={() => open("login")}>Log in</button>
-          <Button onClick={() => open("signup")}>
-            Get started <ArrowRight />
+          {accounts && <button onClick={() => open("login")}>Log in</button>}
+          <Button onClick={() => open(entry)}>
+            {entry === "demo" ? "Open demo" : "Get started"} <ArrowRight />
           </Button>
           <button
             aria-label="Menu"
@@ -145,8 +151,9 @@ export default function Landing({
             in one intelligent workspace.
           </p>
           <div className="ctas">
-            <Button onClick={() => open("signup")}>
-              Get started free <ArrowRight />
+            <Button onClick={() => open(entry)}>
+              {entry === "demo" ? "Try the live demo" : "Get started free"}{" "}
+              <ArrowRight />
             </Button>
             <Button variant="outline" asChild>
               <a href="#features">
@@ -275,32 +282,34 @@ export default function Landing({
             </button>
           </GlassCard>
         </motion.section>
-        <motion.section {...reveal} id="pricing">
-          <small>Pricing</small>
-          <h2>Start with a free workspace</h2>
-          <div className="plans">
-            <GlassCard>
-              <h3>Free</h3>
-              <p>
-                Plan projects, manage tasks, record expenses and export your
-                work.
-              </p>
-              <Button onClick={() => open("signup")}>
-                Create account <ArrowRight />
-              </Button>
-            </GlassCard>
-            <GlassCard>
-              <h3>Pro</h3>
-              <p>
-                Paid subscriptions are available only on workspaces with billing
-                enabled. Check pricing in the hosted checkout.
-              </p>
-              <button className="link" onClick={() => open("login")}>
-                Log in to check availability <ArrowRight />
-              </button>
-            </GlassCard>
-          </div>
-        </motion.section>
+        {accounts && (
+          <motion.section {...reveal} id="pricing">
+            <small>Pricing</small>
+            <h2>Start with a free workspace</h2>
+            <div className="plans">
+              <GlassCard>
+                <h3>Free</h3>
+                <p>
+                  Plan projects, manage tasks, record expenses and export your
+                  work.
+                </p>
+                <Button onClick={() => open("signup")}>
+                  Create account <ArrowRight />
+                </Button>
+              </GlassCard>
+              <GlassCard>
+                <h3>Pro</h3>
+                <p>
+                  Paid subscriptions are available only on workspaces with
+                  billing enabled. Check pricing in the hosted checkout.
+                </p>
+                <button className="link" onClick={() => open("login")}>
+                  Log in to check availability <ArrowRight />
+                </button>
+              </GlassCard>
+            </div>
+          </motion.section>
+        )}
         <section id="faq">
           <small>FAQ</small>
           <h2>Frequently asked questions</h2>
@@ -321,18 +330,20 @@ export default function Landing({
               "How do I activate AI features?",
               "The server administrator must configure Gemini and enable Google Search access for research. You can use manual tools without AI.",
             ],
-          ].map(([q, a]) => (
-            <details key={q}>
-              <summary>{q}</summary>
-              <p>{a}</p>
-            </details>
-          ))}
+          ]
+            .slice(0, accounts ? undefined : 1)
+            .map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
         </section>
         <footer className="between">
           <Logo />
           {nav}
-          <button onClick={() => open("signup")}>
-            Get started <ArrowRight />
+          <button onClick={() => open(entry)}>
+            {entry === "demo" ? "Open demo" : "Get started"} <ArrowRight />
           </button>
         </footer>
       </div>

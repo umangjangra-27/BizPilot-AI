@@ -2,6 +2,20 @@ import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [tailwindcss()],
+  // Expose availability only. Server credentials never enter the client bundle.
+  define: {
+    "import.meta.env.ACCOUNTS_AVAILABLE": JSON.stringify(
+      process.env.VERCEL !== "1" || Boolean(process.env.MONGODB_URI),
+    ),
+    "import.meta.env.CONNECTED_AVAILABLE": JSON.stringify(
+      process.env.VERCEL !== "1" ||
+        Boolean(
+          process.env.SUPABASE_URL &&
+          process.env.SUPABASE_PUBLISHABLE_KEY &&
+          process.env.DATABASE_URL,
+        ),
+    ),
+  },
   build: {
     rolldownOptions: {
       output: {

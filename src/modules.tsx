@@ -605,8 +605,12 @@ function Settings({ s, run, mutate }: Props) {
         {demo && (
           <p>
             Demo changes last until you leave or refresh.{" "}
-            <a href="/signup">Create an account</a> to save your workspace and
-            manage your team.
+            {import.meta.env.ACCOUNTS_AVAILABLE && (
+              <>
+                <a href="/signup">Create an account</a> to save your workspace
+                and manage your team.
+              </>
+            )}
           </p>
         )}
         {s.team.map((m) => (
@@ -862,33 +866,42 @@ export function Modules(props: Props & { page: string; seed: string }) {
           )}
         </div>
       )}
-      {(page === "Finance" || page === "Forecasting") && (
-        <a
-          className="card between"
-          href={
-            page === "Finance" ? "/connected#finance" : "/connected#forecasting"
-          }
-        >
-          <span>
-            <strong>
-              {page === "Finance"
-                ? "Open the connected finance dashboard"
-                : "Forecast from recorded financial history"}
-            </strong>
-            <br />
-            <small>
-              PostgreSQL workspace · Separate sign-in for owners and admins
-            </small>
-          </span>
-          <ArrowRight />
-        </a>
-      )}
+      {import.meta.env.CONNECTED_AVAILABLE &&
+        (page === "Finance" || page === "Forecasting") && (
+          <a
+            className="card between"
+            href={
+              page === "Finance"
+                ? "/connected#finance"
+                : "/connected#forecasting"
+            }
+          >
+            <span>
+              <strong>
+                {page === "Finance"
+                  ? "Open the connected finance dashboard"
+                  : "Forecast from recorded financial history"}
+              </strong>
+              <br />
+              <small>
+                PostgreSQL workspace · Separate sign-in for owners and admins
+              </small>
+            </span>
+            <ArrowRight />
+          </a>
+        )}
       {page === "Finance" && <Ledger {...props} />}
       {page === "Forecasting" && <Finance {...props} />}
       {docs && s.me === "demo" && (
         <p className="card">
-          You can write drafts here. <a href="/login">Sign in</a> to upload and
-          save files.
+          You can write drafts here.{" "}
+          {import.meta.env.ACCOUNTS_AVAILABLE ? (
+            <>
+              <a href="/login">Sign in</a> to upload and save files.
+            </>
+          ) : (
+            "File uploads are unavailable in the demo."
+          )}
         </p>
       )}
       {docs && s.me !== "demo" && (

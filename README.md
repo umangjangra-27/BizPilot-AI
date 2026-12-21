@@ -180,6 +180,18 @@ npm --prefix hosted test
 
 ## Deployment
 
+### Vercel
+
+[Public site](https://bizpilot-ai-pearl.vercel.app) · [Interactive demo](https://bizpilot-ai-pearl.vercel.app/demo/overview) · [Service health](https://bizpilot-ai-pearl.vercel.app/health)
+
+The root Vercel project builds the React site from `dist`. The [routing configuration](vercel.json) sends `/api/v1/*` and `/health` to FastAPI, and sends other API requests and the billing webhook to Express. The Python function uses the inline [runtime dependencies](requirements.txt). Keep those pins aligned with [the local Python environment](database/requirements.txt).
+
+- The public demo uses sample data and resets on refresh. Account actions are hidden on Vercel until a managed `MONGODB_URI` is configured. Set `APP_URL` to the public HTTPS origin when configuring account links.
+- For the connected workspace, follow [database setup](database/README.md) and migrate separately with Alembic. Configure the restricted runtime `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Vercel. The browser uses same-origin API routes. Keep migration and provisioning credentials out of the deployment. A local Ollama process is unavailable to Vercel functions.
+- Redeploy after changing settings so the interface reflects the available services. From a linked checkout run `vercel deploy --dry` to inspect files and `vercel deploy --prod` to publish. Verify the demo, `/health` and `/api/connected/config`. A successful health response alone does not confirm database access.
+
+### Docker
+
 The [Dockerfile](Dockerfile) packages the main React website and Express API. For production, set `NODE_ENV=production`, `PORT` and a managed `MONGODB_URI`. Serve the app over HTTPS for secure cookies. Deploy FastAPI separately if you need the connected workspace.
 
 The [private deployment](HOSTING.md) follows its own release process. Publishing a GitHub commit does not redeploy it. Before a public rollout, verify the intended authentication and storage setup, test backups and restores, add upload scanning, and complete the [release checks](PHASE6.md#configuration-and-release-blockers).

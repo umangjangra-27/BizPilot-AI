@@ -12,13 +12,16 @@ import { connect, User, Session, Item } from "./db.mjs";
 import { generate, instructions } from "./ai.mjs";
 const env = process.env,
   dev = process.argv.includes("--dev"),
-  prod = env.NODE_ENV === "production";
+  vercel = env.VERCEL === "1",
+  prod = vercel || env.NODE_ENV === "production";
 const app = express(),
   api = express.Router();
+// Only the Vercel deployment runs behind its managed ingress.
+if (vercel) app.set("trust proxy", 1);
 function connectedSettings() {
   try {
     const auth = new URL(env.SUPABASE_URL);
-    const service = new URL(env.FASTAPI_ORIGIN);
+    const service = vercel ? null : new URL(env.FASTAPI_ORIGIN);
     const key = env.SUPABASE_PUBLISHABLE_KEY;
     const safe = (url) =>
       !url.username &&
@@ -28,18 +31,19 @@ function connectedSettings() {
       url.pathname === "/";
     if (
       !safe(auth) ||
-      !safe(service) ||
+      (service && !safe(service)) ||
       auth.protocol !== "https:" ||
       !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key) ||
-      !(
-        service.protocol === "https:" ||
-        (!prod &&
-          service.protocol === "http:" &&
-          ["127.0.0.1", "localhost"].includes(service.hostname))
-      )
+      (service &&
+        !(
+          service.protocol === "https:" ||
+          (!prod &&
+            service.protocol === "http:" &&
+            ["127.0.0.1", "localhost"].includes(service.hostname))
+        ))
     )
       return null;
-    return { auth: auth.origin, api: service.origin + "/api/v1", key };
+    return { auth: auth.origin, api: (service?.origin || "") + "/api/v1", key };
   } catch {
     return null;
   }
@@ -114,13 +118,38 @@ if (!dev)
           "connect-src": [
             "'self'",
             ...(connected
-              ? [connected.auth, new URL(connected.api).origin]
+              ? [
+                  connected.auth,
+                  ...(vercel ? [] : [new URL(connected.api).origin]),
+                ]
               : []),
           ],
         },
       },
     }),
   );
+// Reuse the connection on warm invocations. Never start the local test database here.
+let pendingConnection;
+if (vercel) {
+  app.use(["/api", "/webhook"], async (req, res, next) => {
+    if (req.method === "GET" && req.path === "/connected/config") return next();
+    res.set("Cache-Control", "no-store");
+    if (!env.MONGODB_URI)
+      return reject(
+        res,
+        "Account storage is not configured. Explore the demo instead.",
+        503,
+      );
+    try {
+      pendingConnection ??= connect();
+      await pendingConnection;
+      next();
+    } catch {
+      pendingConnection = undefined;
+      return reject(res, "Account storage is temporarily unavailable.", 503);
+    }
+  });
+}
 app.post(
   "/webhook",
   express.raw({ type: "application/json" }),
@@ -670,7 +699,7 @@ if (dev) {
   );
 }
 export { app };
-if (process.argv[1] && import.meta.main) {
+if (!vercel && process.argv[1] && import.meta.main) {
   const close = await connect();
   const server = app.listen(
     Number(env.PORT || 3000),

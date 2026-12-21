@@ -26,5 +26,6 @@ __pycache__/
 .venv/
 .wrangler/
 .build/
+.vercel/
 .DS_Store
 Thumbs.db

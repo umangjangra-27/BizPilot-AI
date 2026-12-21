@@ -86,7 +86,7 @@ export default function Connected() {
       const config = await res.json();
       if (!config.key)
         throw Error(
-          "This server has no PostgreSQL workspace connection configured. Your existing workspace is still available.",
+          "This site has no PostgreSQL workspace connection configured.",
         );
       if (!active) return;
       const client = createClient(config.auth, config.key, {
@@ -124,7 +124,9 @@ export default function Connected() {
         <section className="card stack narrow">
           <h2>PostgreSQL workspace</h2>
           <p role="alert">{offline}</p>
-          <a href="/login">Sign in to the existing workspace</a>
+          {import.meta.env.ACCOUNTS_AVAILABLE && (
+            <a href="/login">Sign in to the existing workspace</a>
+          )}
           <a href="/demo/overview">Explore demo</a>
         </section>
       </Shell>
@@ -194,7 +196,9 @@ export default function Connected() {
         >
           {signup ? "Back to sign in" : "Create account"}
         </button>
-        <a href="/login">Use existing workspace</a>
+        {import.meta.env.ACCOUNTS_AVAILABLE && (
+          <a href="/login">Use existing workspace</a>
+        )}
       </form>
     </Shell>
   );

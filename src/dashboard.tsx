@@ -130,7 +130,7 @@ export function Dashboard({
           </small>
         </div>
         <div className="flex period-actions">
-          {analytics && (
+          {analytics && import.meta.env.CONNECTED_AVAILABLE && (
             <a className="soft" href="/connected#analytics">
               Connected analytics ↗
             </a>

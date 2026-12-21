@@ -367,7 +367,7 @@ function Workspace({
               {s.me === "demo" && (
                 <span className="sample-tag">Sample data</span>
               )}
-              {s.me === "demo" && (
+              {s.me === "demo" && import.meta.env.ACCOUNTS_AVAILABLE && (
                 <Link className="join" to="/signup">
                   Create workspace <ArrowRight />
                 </Link>
@@ -753,9 +753,20 @@ function Router() {
           key={mode}
           path={"/" + mode}
           element={
-            <Suspense fallback={<Loading />}>
-              <Auth key={mode + hash} mode={mode} />
-            </Suspense>
+            import.meta.env.ACCOUNTS_AVAILABLE ? (
+              <Suspense fallback={<Loading />}>
+                <Auth key={mode + hash} mode={mode} />
+              </Suspense>
+            ) : (
+              <Navigate
+                replace
+                to={
+                  import.meta.env.CONNECTED_AVAILABLE
+                    ? "/connected"
+                    : "/demo/overview"
+                }
+              />
+            )
           }
         />
       ))}

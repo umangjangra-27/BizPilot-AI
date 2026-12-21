@@ -1,7 +1,23 @@
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
-  plugins: [tailwindcss()],
+  plugins: [
+    tailwindcss(),
+    {
+      name: "public-release-commit",
+      transformIndexHtml() {
+        const sha = process.env.VERCEL_GIT_COMMIT_SHA;
+        if (!sha || !/^[a-f0-9]{40}$/.test(sha)) return;
+        return [
+          {
+            tag: "meta",
+            attrs: { name: "bizpilot-commit", content: sha },
+            injectTo: "head" as const,
+          },
+        ];
+      },
+    },
+  ],
   // Expose availability only. Server credentials never enter the client bundle.
   define: {
     "import.meta.env.ACCOUNTS_AVAILABLE": JSON.stringify(

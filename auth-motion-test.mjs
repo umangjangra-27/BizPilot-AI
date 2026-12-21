@@ -27,41 +27,45 @@ try {
   const check = async (mode, animated) => {
     const card = page.locator('[data-auth-view="' + mode + '"] form');
     await card.waitFor();
-    const centers = await card.evaluate((form) => {
-      const box = form.getBoundingClientRect();
-      return Array.from(
-        form.querySelectorAll(".business-chart, .flight-mark"),
-        (el) => {
-          const rect = el.getBoundingClientRect();
-          return (rect.top + rect.height / 2 - box.top) / box.height;
-        },
-      );
-    });
-    assert.equal(centers.length, 3);
+    const backdrop = page.locator(".flight-map");
+    const charts = backdrop.locator(".business-chart");
+    assert.equal(await charts.count(), 2);
+    assert.equal(await card.locator(".business-chart").count(), 0);
     assert.ok(
-      centers.every((y) => y > 0.18 && y < 0.6),
-      "Artwork position: " + centers,
+      await charts.evaluateAll((nodes) =>
+        nodes.every((node) => {
+          const rect = node.getBoundingClientRect();
+          const page = node.closest("main").getBoundingClientRect();
+          return (
+            rect.height > 0 &&
+            Math.abs(page.bottom - rect.bottom) < 1 &&
+            rect.top > page.top + page.height * 0.7
+          );
+        }),
+      ),
+      "Both graphs must sit on the bottom edge of the page",
     );
-    const icons = card.locator(".business-symbol, .business-donut");
+    const icons = backdrop.locator(".business-symbol, .business-donut");
     assert.equal(await icons.count(), 4);
     assert.ok(
       await icons.evaluateAll((nodes) =>
         nodes.every((node) => {
           const rect = node.getBoundingClientRect();
-          const form = node.closest("form");
-          const field = form.querySelector("label").getBoundingClientRect();
-          const intro = form.querySelector("h2 + p").getBoundingClientRect();
+          const card = node
+            .closest("main")
+            .querySelector("form")
+            .getBoundingClientRect();
           return (
             rect.width > 0 &&
             rect.left >= 0 &&
             rect.right <= innerWidth &&
-            ((rect.bottom < field.top && rect.top > intro.bottom) ||
-              rect.right < field.left ||
-              rect.left > field.right)
+            (rect.top > card.bottom ||
+              rect.right < card.left ||
+              rect.left > card.right)
           );
         }),
       ),
-      "All floating icons should be visible and clear of the fields",
+      "Keep floating icons outside the form",
     );
     const animation = await card
       .locator(".flight-mark img")

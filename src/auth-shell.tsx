@@ -41,6 +41,7 @@ export function AuthShell({
               ))}
             </g>
           </svg>
+          <BusinessMotion />
         </div>
       )}
       <div className="auth-top">
@@ -77,7 +78,6 @@ export function AuthShell({
 export function FlightMark() {
   return (
     <div className="flight-scene" aria-hidden="true">
-      <BusinessMotion />
       <div className="flight-mark">
         <svg viewBox="0 0 140 60" fill="none">
           <path

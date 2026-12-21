@@ -14,19 +14,21 @@
   opacity: 0.69;
 }
 .business-wing {
-  width: min(calc(50vw - 175px), 740px);
   position: absolute;
-  /* Compensate for the card's larger top margin below the masthead. */
-  top: calc(50% - 24px);
-  transform: translateY(-50%);
+  bottom: 0;
+  width: min(calc(50% - 190px), 740px);
 }
 .wing-left {
-  right: calc(100% - 35px);
-  clip-path: inset(-75% 35px -75% 0);
+  left: 0;
 }
 .wing-right {
-  left: 100%;
-  width: min(calc(50vw - 210px), 740px);
+  right: 0;
+}
+.wing-left .business-chart {
+  mask-image: linear-gradient(to right, black 78%, transparent);
+}
+.wing-right .business-chart {
+  mask-image: linear-gradient(to left, black 82%, transparent);
 }
 .business-wing::before {
   content: "";
@@ -42,7 +44,7 @@
   position: relative;
   width: 100%;
   height: auto;
-  max-height: min(36vh, 360px);
+  max-height: min(26vh, 280px);
 }
 .business-symbol {
   position: absolute;
@@ -65,18 +67,18 @@
 }
 .symbol-case {
   left: 26%;
-  top: 0;
+  top: -20%;
   rotate: -10deg;
 }
 .symbol-team {
   right: 30%;
-  bottom: 1%;
+  bottom: 12%;
   rotate: 8deg;
   color: var(--chart-blue);
 }
 .symbol-goal {
-  right: 28%;
-  bottom: -12%;
+  right: 15%;
+  top: -44%;
   rotate: -7deg;
 }
 .business-donut {
@@ -194,66 +196,18 @@
     opacity: 0;
   }
 }
-@media (max-width: 970px) {
-  .symbol-case {
-    top: -15%;
-  }
-  .symbol-team {
-    bottom: -12%;
-  }
-  .symbol-goal {
-    bottom: -26%;
-  }
-  .business-donut {
-    width: 22%;
-    top: -20%;
-    left: 30%;
-  }
-}
 @media (max-width: 740px) {
-  /* Anchor both charts to the plane row inside the card on small screens. */
-  .flight-scene {
-    position: relative;
-    min-height: 96px;
-    --drift: 3px;
-  }
-  .flight-scene .business-motion {
-    opacity: 0.92;
-  }
-  .business-symbol,
-  .business-donut {
-    width: clamp(25px, 7vw, 30px);
-  }
-  .business-symbol {
-    box-shadow: 0 4px 10px #4546b21a;
-  }
-  .business-symbol svg.lucide {
-    width: 61%;
-    height: 61%;
-  }
-  .symbol-case {
-    left: 9%;
-    top: -15%;
-  }
-  .symbol-team {
-    right: 10%;
-    bottom: -12%;
-  }
-  .symbol-goal {
-    right: -2%;
-    bottom: -22%;
-  }
-  .business-donut {
-    left: 12%;
-    top: -18%;
+  /* Reserve a strip beneath the card, even when the page scrolls. */
+  .auth[data-auth-view] {
+    --chart-height: clamp(76px, 12svh, 110px);
+    padding-bottom: calc(var(--chart-height) + 32px);
   }
   .business-wing {
-    width: calc(50% - 32px);
-    top: 50%;
-    clip-path: none;
+    width: 50%;
+    --drift: 3px;
   }
   .business-chart {
-    height: 70px;
+    height: var(--chart-height);
     max-height: none;
   }
   .business-chart path[stroke] {
@@ -263,15 +217,31 @@
   .business-chart .chart-trace {
     stroke-width: 2px;
   }
-  .wing-left {
-    right: auto;
-    left: -8px;
+  .business-symbol,
+  .business-donut {
+    width: clamp(25px, 7vw, 34px);
+    top: -24px;
   }
-  .wing-right {
-    left: auto;
-    right: -8px;
+  .business-symbol {
+    box-shadow: 0 4px 10px #4546b21a;
   }
-  .flight-mark {
-    scale: 0.82;
+  .business-symbol svg.lucide {
+    width: 61%;
+    height: 61%;
+  }
+  .symbol-case {
+    left: 14%;
+  }
+  .symbol-team {
+    top: auto;
+    right: 20%;
+    bottom: 16%;
+  }
+  .symbol-goal {
+    right: 10%;
+    top: -30px;
+  }
+  .business-donut {
+    left: 20%;
   }
 }

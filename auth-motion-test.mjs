@@ -42,6 +42,27 @@ try {
       centers.every((y) => y > 0.18 && y < 0.6),
       "Artwork position: " + centers,
     );
+    const icons = card.locator(".business-symbol, .business-donut");
+    assert.equal(await icons.count(), 4);
+    assert.ok(
+      await icons.evaluateAll((nodes) =>
+        nodes.every((node) => {
+          const rect = node.getBoundingClientRect();
+          const form = node.closest("form");
+          const field = form.querySelector("label").getBoundingClientRect();
+          const intro = form.querySelector("h2 + p").getBoundingClientRect();
+          return (
+            rect.width > 0 &&
+            rect.left >= 0 &&
+            rect.right <= innerWidth &&
+            ((rect.bottom < field.top && rect.top > intro.bottom) ||
+              rect.right < field.left ||
+              rect.left > field.right)
+          );
+        }),
+      ),
+      "All floating icons should be visible and clear of the fields",
+    );
     const animation = await card
       .locator(".flight-mark img")
       .evaluate((el) => getComputedStyle(el).animationName);
@@ -123,8 +144,15 @@ try {
       path: "database/.local/signup-dark.png",
       fullPage: true,
     });
-  for (const width of [320, 768, 1280]) {
-    await page.setViewportSize({ width, height: width === 320 ? 640 : 800 });
+  for (const [width, height] of [
+    [320, 640],
+    [740, 600],
+    [741, 600],
+    [768, 800],
+    [1024, 560],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
     await check("signup", true);
     if (process.env.AUTH_SCREENSHOTS)
       await page.screenshot({

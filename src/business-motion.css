@@ -14,16 +14,19 @@
   opacity: 0.69;
 }
 .business-wing {
-  width: min(calc(50vw - 210px), 740px);
+  width: min(calc(50vw - 175px), 740px);
   position: absolute;
-  top: 50%;
+  /* Compensate for the card's larger top margin below the masthead. */
+  top: calc(50% - 24px);
   transform: translateY(-50%);
 }
 .wing-left {
-  right: 100%;
+  right: calc(100% - 35px);
+  clip-path: inset(-75% 35px -75% 0);
 }
 .wing-right {
   left: 100%;
+  width: min(calc(50vw - 210px), 740px);
 }
 .business-wing::before {
   content: "";
@@ -39,12 +42,13 @@
   position: relative;
   width: 100%;
   height: auto;
+  max-height: min(36vh, 360px);
 }
 .business-symbol {
   position: absolute;
   display: grid;
   place-items: center;
-  width: clamp(48px, 5vw, 78px);
+  width: clamp(44px, min(5vw, 9vh), 78px);
   aspect-ratio: 1;
   border-radius: 28%;
   color: var(--chart-purple);
@@ -61,25 +65,25 @@
 }
 .symbol-case {
   left: 26%;
-  top: -15%;
+  top: 0;
   rotate: -10deg;
 }
 .symbol-team {
-  right: 25%;
-  bottom: -17%;
+  right: 30%;
+  bottom: 1%;
   rotate: 8deg;
   color: var(--chart-blue);
 }
 .symbol-goal {
   right: 28%;
-  bottom: -21%;
+  bottom: -12%;
   rotate: -7deg;
 }
 .business-donut {
   position: absolute;
-  width: 19%;
+  width: min(19%, 11vh);
   left: 24%;
-  top: -22%;
+  top: -9%;
   rotate: -85deg;
   opacity: 0.8;
 }
@@ -142,10 +146,10 @@
 @keyframes bp-drift {
   0%,
   100% {
-    transform: translateY(6px) rotate(-3deg);
+    transform: translateY(var(--drift, 7px)) rotate(-3deg);
   }
   50% {
-    transform: translateY(-8px) rotate(3deg);
+    transform: translateY(calc(-1 * var(--drift, 7px))) rotate(3deg);
   }
 }
 @keyframes bp-donut {
@@ -154,13 +158,13 @@
     transform: rotate(0deg);
   }
   50% {
-    transform: translateY(10px) rotate(65deg);
+    transform: translateY(var(--drift, 10px)) rotate(65deg);
   }
 }
 @keyframes bp-bar {
   0%,
   100% {
-    transform: scaleY(0.68);
+    transform: scaleY(0.5);
   }
   48% {
     transform: scaleY(1);
@@ -192,47 +196,82 @@
 }
 @media (max-width: 970px) {
   .symbol-case {
-    top: -35%;
+    top: -15%;
   }
-  .symbol-team,
+  .symbol-team {
+    bottom: -12%;
+  }
   .symbol-goal {
-    bottom: -38%;
+    bottom: -26%;
   }
   .business-donut {
-    width: 24%;
-    top: -32%;
+    width: 22%;
+    top: -20%;
+    left: 30%;
   }
 }
 @media (max-width: 740px) {
   /* Anchor both charts to the plane row inside the card on small screens. */
   .flight-scene {
     position: relative;
+    min-height: 96px;
+    --drift: 3px;
+  }
+  .flight-scene .business-motion {
+    opacity: 0.92;
   }
   .business-symbol,
   .business-donut {
-    display: none;
+    width: clamp(25px, 7vw, 30px);
+  }
+  .business-symbol {
+    box-shadow: 0 4px 10px #4546b21a;
+  }
+  .business-symbol svg.lucide {
+    width: 61%;
+    height: 61%;
+  }
+  .symbol-case {
+    left: 9%;
+    top: -15%;
+  }
+  .symbol-team {
+    right: 10%;
+    bottom: -12%;
+  }
+  .symbol-goal {
+    right: -2%;
+    bottom: -22%;
+  }
+  .business-donut {
+    left: 12%;
+    top: -18%;
   }
   .business-wing {
-    width: calc(50% - 44px);
+    width: calc(50% - 32px);
+    top: 50%;
+    clip-path: none;
   }
   .business-chart {
-    max-height: 68px;
+    height: 70px;
+    max-height: none;
+  }
+  .business-chart path[stroke] {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.3px;
+  }
+  .business-chart .chart-trace {
+    stroke-width: 2px;
   }
   .wing-left {
     right: auto;
-    left: 0;
+    left: -8px;
   }
   .wing-right {
     left: auto;
-    right: 0;
+    right: -8px;
   }
   .flight-mark {
     scale: 0.82;
-  }
-}
-@media (max-height: 600px) and (min-width: 741px) {
-  .business-symbol,
-  .business-donut {
-    display: none;
   }
 }

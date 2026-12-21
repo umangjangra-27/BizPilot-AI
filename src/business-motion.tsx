@@ -13,7 +13,12 @@ export function BusinessMotion() {
         <div className="business-symbol symbol-case">
           <BriefcaseBusiness />
         </div>
-        <svg className="business-chart" viewBox="0 0 460 320" fill="none">
+        <svg
+          className="business-chart"
+          viewBox="0 0 460 320"
+          preserveAspectRatio="none"
+          fill="none"
+        >
           <defs>
             <linearGradient id="bp-area" x1="0" y1="0" x2="0" y2="1">
               <stop stopColor="var(--chart-purple)" stopOpacity=".32" />
@@ -105,7 +110,12 @@ export function BusinessMotion() {
             strokeDashoffset="-83"
           />
         </svg>
-        <svg className="business-chart" viewBox="0 0 460 320" fill="none">
+        <svg
+          className="business-chart"
+          viewBox="0 0 460 320"
+          preserveAspectRatio="none"
+          fill="none"
+        >
           <defs>
             <linearGradient id="bp-columns" x1="0" y1="0" x2="0" y2="1">
               <stop stopColor="var(--chart-purple)" stopOpacity=".65" />

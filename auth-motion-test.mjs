@@ -31,6 +31,17 @@ try {
       .locator(".flight-mark img")
       .evaluate((el) => getComputedStyle(el).animationName);
     assert.equal(animation, animated ? "auth-flight" : "none");
+    assert.equal(await page.locator(".motion-toggle").isVisible(), animated);
+    const states = await page
+      .locator(".business-motion")
+      .evaluate((el) =>
+        el.getAnimations({ subtree: true }).map((a) => a.playState),
+      );
+    if (animated) {
+      assert.ok(
+        states.length >= 8 && states.every((state) => state === "running"),
+      );
+    } else assert.equal(states.length, 0);
     if (!animated)
       assert.equal(
         await page
@@ -62,6 +73,24 @@ try {
   await page.waitForTimeout(1650);
   if (process.env.AUTH_SCREENSHOTS)
     await page.screenshot({ path: "database/.local/login-light.png" });
+  const chartPosition = () =>
+    page
+      .locator(".chart-column")
+      .last()
+      .evaluate((el) => getComputedStyle(el).transform);
+  const first = await chartPosition();
+  await page.waitForTimeout(350);
+  assert.notEqual(first, await chartPosition());
+  await page
+    .getByRole("button", { name: "Pause background animation" })
+    .click();
+  await page.waitForTimeout(100);
+  const paused = await chartPosition();
+  await page.waitForTimeout(350);
+  assert.equal(paused, await chartPosition());
+  await page.reload();
+  await page.getByRole("button", { name: "Play background animation" }).click();
+  await check("login", true);
   await page.getByRole("button", { name: "Use dark theme" }).click();
   await page.setViewportSize({ width: 375, height: 812 });
   await page
@@ -75,6 +104,16 @@ try {
       path: "database/.local/signup-dark.png",
       fullPage: true,
     });
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 800 });
+    await check("signup", true);
+    if (process.env.AUTH_SCREENSHOTS)
+      await page.screenshot({
+        path: "database/.local/business-" + width + ".png",
+        fullPage: true,
+      });
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
   for (const motion of ["reduce", "no-preference"]) {
     await page.emulateMedia({ reducedMotion: motion });
     for (const [path, mode] of [

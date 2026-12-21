@@ -1,4 +1,6 @@
-import type { PropsWithChildren } from "react";
+import { useState, type PropsWithChildren } from "react";
+import { Pause, Play } from "lucide-react";
+import { BusinessMotion } from "./business-motion";
 import { Link } from "react-router-dom";
 import { Logo } from "./dashboard";
 import { Theme } from "./ui/common";
@@ -10,8 +12,14 @@ export function AuthShell({
   children,
   mode,
 }: PropsWithChildren<{ mode?: Mode }>) {
+  const [paused, setPaused] = useState(
+    () => localStorage.getItem("bizpilot.pauseBackground") === "1",
+  );
+  const motionLabel = paused
+    ? "Play background animation"
+    : "Pause background animation";
   return (
-    <main className="auth" data-auth-view={mode}>
+    <main className="auth" data-auth-view={mode} data-motion-paused={paused}>
       {mode && (
         <div className="flight-map" aria-hidden="true">
           <svg
@@ -31,31 +39,35 @@ export function AuthShell({
                   opacity=".10"
                 />
               ))}
-              <path
-                d="M-25 592 C218 607 184 314 363 371 S672 672 938 447 S1160 170 1470 257"
-                strokeDasharray="4 8"
-                opacity=".38"
-              />
-              {[
-                [232, 412],
-                [363, 371],
-                [1112, 290],
-                [1294, 218],
-              ].map(([x, y]) => (
-                <g key={x} transform={`translate(${x} ${y})`}>
-                  <circle r="11" opacity=".25" />
-                  <circle r="4" fill="currentColor" stroke="none" />
-                </g>
-              ))}
             </g>
           </svg>
+          <BusinessMotion />
         </div>
       )}
       <div className="auth-top">
         <Link to="/">
           <Logo />
         </Link>
-        <Theme />
+        <div className="flex">
+          {mode && (
+            <button
+              type="button"
+              aria-label={motionLabel}
+              title={motionLabel}
+              className="motion-toggle"
+              onClick={() => {
+                localStorage.setItem(
+                  "bizpilot.pauseBackground",
+                  paused ? "0" : "1",
+                );
+                setPaused(!paused);
+              }}
+            >
+              {paused ? <Play /> : <Pause />}
+            </button>
+          )}
+          <Theme />
+        </div>
       </div>
       {children}
     </main>

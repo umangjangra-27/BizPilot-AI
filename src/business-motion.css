@@ -1,0 +1,236 @@
+.business-motion {
+  --chart-purple: #7161ea;
+  --chart-blue: #428fee;
+  --chart-mint: #23b4ae;
+  position: absolute;
+  inset: 0;
+  color: var(--chart-purple);
+  opacity: 0.8;
+}
+[data-theme="dark"] .business-motion {
+  --chart-purple: #a79bff;
+  --chart-blue: #64a5ff;
+  --chart-mint: #52dfc5;
+  opacity: 0.69;
+}
+.business-wing {
+  width: min(calc(50% - 175px), 740px);
+  position: absolute;
+  top: 51%;
+  transform: translateY(-50%);
+}
+.wing-left {
+  left: 0;
+}
+.wing-right {
+  right: 0;
+  top: 55%;
+}
+.business-wing::before {
+  content: "";
+  position: absolute;
+  inset: -25% 0;
+  background: radial-gradient(currentColor 1px, transparent 1.2px) 0 0 / 22px
+    22px;
+  mask-image: radial-gradient(ellipse, black, transparent 73%);
+  opacity: 0.22;
+}
+.business-chart {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: auto;
+}
+.business-symbol {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: clamp(48px, 5vw, 78px);
+  aspect-ratio: 1;
+  border-radius: 28%;
+  color: var(--chart-purple);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  box-shadow:
+    0 14px 35px #4546b21a,
+    inset 0 1px 1px #ffffff42;
+}
+.business-symbol svg.lucide {
+  width: 52%;
+  height: 52%;
+  stroke-width: 1.65;
+}
+.symbol-case {
+  left: 26%;
+  top: -15%;
+  rotate: -10deg;
+}
+.symbol-team {
+  right: 25%;
+  bottom: -17%;
+  rotate: 8deg;
+  color: var(--chart-blue);
+}
+.symbol-goal {
+  right: 28%;
+  bottom: -21%;
+  rotate: -7deg;
+}
+.business-donut {
+  position: absolute;
+  width: 19%;
+  left: 24%;
+  top: -22%;
+  rotate: -85deg;
+  opacity: 0.8;
+}
+.chart-column {
+  transform-origin: center bottom;
+  transform-box: fill-box;
+}
+.chart-pulse {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.chart-trace {
+  stroke-dasharray: 15 110;
+  stroke-dashoffset: 15;
+}
+.auth-top .motion-toggle {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth-top .motion-toggle {
+    display: flex;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+  }
+  .motion-toggle:hover {
+    background: var(--tint);
+  }
+  .business-symbol {
+    animation: bp-drift 6.5s ease-in-out infinite;
+  }
+  .symbol-team {
+    animation-delay: -2s;
+  }
+  .symbol-goal {
+    animation-delay: -4s;
+  }
+  .business-donut {
+    animation: bp-donut 9s ease-in-out infinite;
+  }
+  .chart-trace {
+    animation: bp-trace 6.8s linear infinite;
+  }
+  .wing-right .chart-trace {
+    animation-delay: -3.4s;
+  }
+  .chart-column {
+    animation: bp-bar 4.8s ease-in-out infinite;
+  }
+  .chart-pulse {
+    animation: bp-pulse 4.2s ease-out infinite;
+  }
+  .auth[data-motion-paused="true"] .flight-map * {
+    animation-play-state: paused;
+  }
+  .auth[data-motion-paused="true"] .flight-map > svg {
+    animation: none;
+  }
+}
+@keyframes bp-drift {
+  0%,
+  100% {
+    transform: translateY(6px) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+@keyframes bp-donut {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: translateY(10px) rotate(65deg);
+  }
+}
+@keyframes bp-bar {
+  0%,
+  100% {
+    transform: scaleY(0.68);
+  }
+  48% {
+    transform: scaleY(1);
+  }
+  74% {
+    transform: scaleY(0.85);
+  }
+}
+@keyframes bp-trace {
+  0% {
+    stroke-dashoffset: 15;
+  }
+  78%,
+  100% {
+    stroke-dashoffset: -101;
+  }
+}
+@keyframes bp-pulse {
+  0%,
+  55%,
+  100% {
+    transform: scale(0.75);
+    opacity: 0.13;
+  }
+  30% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+@media (max-width: 970px) {
+  .business-wing {
+    width: calc(50% - 130px);
+  }
+  .symbol-team {
+    right: 45%;
+  }
+  .business-donut {
+    left: 38%;
+    width: 22%;
+    top: -32%;
+  }
+}
+@media (max-width: 740px) {
+  .auth[data-auth-view] {
+    padding-bottom: clamp(90px, 16vh, 125px);
+  }
+  .business-symbol,
+  .business-donut {
+    display: none;
+  }
+  .business-wing {
+    top: auto;
+    bottom: -6px;
+    width: min(55%, 240px);
+    transform-origin: bottom;
+    transform: scaleY(0.82);
+  }
+  .wing-left {
+    left: -4%;
+    mask-image: linear-gradient(to right, black 65%, transparent);
+  }
+  .wing-right {
+    right: -4%;
+    mask-image: linear-gradient(to left, black 66%, transparent);
+  }
+}
+@media (max-height: 600px) and (min-width: 741px) {
+  .business-symbol,
+  .business-donut {
+    display: none;
+  }
+}

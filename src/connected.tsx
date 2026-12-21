@@ -6,15 +6,23 @@ import {
   type WorkspaceV1,
   type RequestOptions,
 } from "./api/v1";
-import { Dashboard, Logo } from "./dashboard";
+import { Dashboard } from "./dashboard";
 import { Workspace } from "./workspace";
 import { motion } from "framer-motion";
 import { allPages, loadOverview, dashboardRecords } from "./live-overview";
 import { type Row, type WorkspaceState } from "./data";
 const Extras = React.lazy(() => import("./overview"));
-import { Theme, Loading } from "./ui/common";
+import { Loading } from "./ui/common";
 import { AIOrb } from "./orb";
-import { ArrowLeft, LogOut, Plus, Download } from "lucide-react";
+import { AuthShell as Shell, FlightMark } from "./auth-shell";
+import {
+  ArrowLeft,
+  ArrowRight,
+  LoaderCircle,
+  LogOut,
+  Plus,
+  Download,
+} from "lucide-react";
 import "./connected.css";
 const FinancialWorkspace = React.lazy(() => import("./financial"));
 const Planner = React.lazy(() => import("./planner"));
@@ -71,19 +79,6 @@ const pageName = (t: Tab) =>
       "Dashboard");
 const failure = (e: unknown) =>
   e instanceof Error ? e.message : "Request failed";
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="auth">
-      <div className="auth-top">
-        <a href="/">
-          <Logo />
-        </a>
-        <Theme />
-      </div>
-      {children}
-    </main>
-  );
-}
 export default function Connected() {
   const [session, setSession] = useState<Session>(),
     [user, setUser] = useState(""),
@@ -233,8 +228,9 @@ export default function Connected() {
       </Shell>
     );
   if (user) return <Directory key={user} user={user} api={session.api} />;
+  const mode = forgot ? undefined : signup ? "signup" : "login";
   return (
-    <Shell>
+    <Shell mode={mode}>
       <form
         className="card"
         onSubmit={async (e) => {
@@ -280,14 +276,15 @@ export default function Connected() {
           }
         }}
       >
-        <h2>
+        {mode && <FlightMark key={mode} />}
+        <h2 key={`title-${mode}`}>
           {forgot
             ? "Reset your password"
             : signup
               ? "Create account"
               : "Sign in to BizPilot AI"}
         </h2>
-        <p>
+        <p key={`intro-${mode}`}>
           {forgot
             ? "Enter the email address you used to sign up."
             : signup
@@ -312,7 +309,7 @@ export default function Connected() {
           </label>
         )}
         {notice && <p role="status">{notice}</p>}
-        <button disabled={busy} className="primary">
+        <button disabled={busy} className="primary" aria-busy={busy}>
           {busy
             ? "Please wait…"
             : forgot
@@ -320,6 +317,12 @@ export default function Connected() {
               : signup
                 ? "Register"
                 : "Sign in"}
+          {mode &&
+            (busy ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : (
+              <ArrowRight className="auth-arrow" aria-hidden="true" />
+            ))}
         </button>
         <button
           type="button"

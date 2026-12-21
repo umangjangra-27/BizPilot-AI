@@ -4,10 +4,9 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, MailCheck, LoaderCircle } from "lucide-react";
-import { Logo } from "./dashboard";
+import { AuthShell, FlightMark } from "./auth-shell";
 import { account, queries } from "./api/client";
 import { Button } from "./ui/button";
-import { Theme } from "./ui/common";
 export const authTitles: Record<string, string> = {
   login: "Welcome back",
   signup: "Set up your workspace",
@@ -61,13 +60,7 @@ export default function Auth({ mode }: { mode: string }) {
     business: "Business or project name",
   };
   return (
-    <main className="auth">
-      <div className="auth-top">
-        <Link to="/">
-          <Logo />
-        </Link>
-        <Theme />
-      </div>
+    <AuthShell mode={signup ? "signup" : login ? "login" : undefined}>
       <form
         className="card"
         noValidate
@@ -96,6 +89,7 @@ export default function Auth({ mode }: { mode: string }) {
           }
         })}
       >
+        {(login || signup) && <FlightMark />}
         <h2>{authTitles[mode]}</h2>
         {status ? (
           <div role="status">
@@ -143,7 +137,7 @@ export default function Auth({ mode }: { mode: string }) {
               ) : (
                 "Send link"
               )}
-              <ArrowRight />
+              <ArrowRight className="auth-arrow" aria-hidden="true" />
             </Button>
           </>
         )}
@@ -156,6 +150,6 @@ export default function Auth({ mode }: { mode: string }) {
         </Link>
         {verify && <Link to="/app/settings">Return to settings</Link>}
       </form>
-    </main>
+    </AuthShell>
   );
 }

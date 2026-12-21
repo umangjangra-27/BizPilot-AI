@@ -1,0 +1,204 @@
+.auth[data-auth-view] {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr);
+}
+.flight-map {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--accent);
+  background:
+    radial-gradient(ellipse at 12% 72%, #79bbff22, transparent 44%),
+    radial-gradient(ellipse at 88% 33%, #9965ff1c, transparent 47%);
+}
+.flight-map svg {
+  width: 100%;
+  height: 100%;
+  opacity: 0.72;
+}
+.auth[data-auth-view] form.card {
+  margin: 64px 0 16px;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 18px 62px #15225010,
+    0 2px 6px #16245506;
+  border-radius: 20px;
+}
+.flight-mark {
+  position: relative;
+  width: 140px;
+  height: 60px;
+  align-self: center;
+  margin: -9px 0 -10px;
+  color: var(--accent);
+}
+.flight-mark svg {
+  width: 100%;
+  height: 100%;
+  opacity: 0.65;
+}
+.flight-mark img {
+  position: absolute;
+  left: 53px;
+  top: 8px;
+  filter: drop-shadow(0 5px 7px #745aff30);
+}
+.auth[data-auth-view] form h2 {
+  margin: 0;
+  letter-spacing: -0.035em;
+}
+.auth[data-auth-view] form h2 + p {
+  text-align: center;
+  margin: -6px 0 3px;
+  text-wrap: balance;
+}
+.auth[data-auth-view] form > a {
+  text-align: center;
+}
+.auth[data-auth-view] form label {
+  font-weight: 550;
+}
+.auth[data-auth-view] form input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px var(--tint);
+}
+.auth[data-auth-view] .primary {
+  min-height: 45px;
+  justify-content: center;
+  gap: 9px;
+}
+.auth[data-auth-view] .primary:not(:disabled):hover {
+  box-shadow: 0 6px 16px #414dc13d;
+}
+.auth[data-auth-view] .primary svg {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 650px) {
+  .flight-map svg {
+    opacity: 0.36;
+  }
+  .auth[data-auth-view] form.card {
+    margin-top: 60px;
+  }
+  .flight-mark {
+    margin-top: -5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth[data-auth-view] .flight-map svg {
+    animation: auth-map 1.6s ease-out;
+  }
+  .auth[data-auth-view] form.card {
+    animation: auth-rise 0.42s cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
+  }
+  .flight-mark img {
+    animation: auth-flight 0.85s 0.08s cubic-bezier(0.2, 0.72, 0.26, 1)
+      backwards;
+  }
+  .flight-trail {
+    stroke-dasharray: 1;
+    animation: auth-draw 0.65s 0.14s ease-out backwards;
+  }
+  .flight-mark path:last-child {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: auth-spark 0.4s 0.6s backwards;
+  }
+  .auth[data-auth-view]
+    .primary:not(:disabled):is(:hover, :focus-visible)
+    .auth-arrow {
+    transform: translateX(4px);
+  }
+  .auth[data-auth-view]
+    form
+    > :is(h2, h2 + p, label, .primary, [role="status"], [role="alert"]) {
+    animation: auth-reveal 0.28s ease-out backwards;
+  }
+  .auth[data-auth-view] form label:nth-of-type(2) {
+    animation-delay: 0.05s;
+  }
+  .auth[data-auth-view] form label:nth-of-type(3) {
+    animation-delay: 0.09s;
+  }
+  .auth[data-auth-view] form label:nth-of-type(4) {
+    animation-delay: 0.13s;
+  }
+  .auth[data-auth-view] form .primary {
+    animation-delay: 0.16s;
+  }
+  .auth[data-auth-view] form input {
+    transition:
+      box-shadow 0.2s,
+      outline-color 0.2s;
+  }
+  .auth[data-auth-view] .auth-arrow {
+    transition: transform 0.22s ease-out;
+  }
+  .auth[data-auth-view] .primary {
+    transition:
+      box-shadow 0.22s,
+      scale 0.18s;
+  }
+  .auth[data-auth-view] .auth-top a:hover img {
+    transform: translate(3px, -3px) rotate(5deg);
+  }
+  .auth[data-auth-view] .auth-top img {
+    transition: transform 0.24s ease-out;
+  }
+}
+@keyframes auth-map {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+@keyframes auth-spark {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-15deg);
+  }
+  65% {
+    transform: scale(1.14);
+  }
+}
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes auth-reveal {
+  from {
+    opacity: 0.2;
+    transform: translateY(6px);
+  }
+}
+@keyframes auth-flight {
+  0% {
+    transform: translate(-69px, 21px) rotate(38deg) scale(0.5);
+    opacity: 0;
+  }
+  55% {
+    transform: translate(-12px, 10px) rotate(19deg);
+    opacity: 1;
+  }
+  82% {
+    transform: translate(3px, -3px) rotate(-4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes auth-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

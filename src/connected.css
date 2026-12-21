@@ -1,23 +1,28 @@
-.connected {
-  min-height: 100dvh;
-  background: var(--bg);
-  color: var(--ink);
+.connected.live-module {
+  min-width: 0;
 }
-.connected header {
-  position: static;
+.live-module .active-record {
+  outline: 2px solid var(--accent);
+}
+.live-home .period-actions select[aria-label="Dashboard currency"] {
+  width: auto;
+}
+.live-home [role="alert"] {
+  padding: 18px;
   background: var(--surface);
-  padding: 16px 5%;
-  border-bottom: 1px solid var(--line);
+  border-radius: 12px;
 }
-.connected main {
-  margin: auto;
-  width: min(1100px, 92vw);
-  padding: 22px 0 80px;
+.auth .card p {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
-.connected .narrow {
-  max-width: min(460px, 92vw);
-  margin: 9vh auto;
-  padding: 28px;
+.auth .card [role="status"] {
+  padding: 12px;
+  background: var(--tint);
+  border-radius: 8px;
+}
+.auth .card button:not(.primary) {
+  color: var(--accent);
 }
 .connected .card {
   border: 1px solid var(--line);
@@ -54,13 +59,6 @@
   border-radius: 8px;
   font-size: 13px;
 }
-.connected .cloud-head {
-  margin-bottom: 20px;
-  gap: 10px;
-}
-.connected .cloud-head button:last-child {
-  margin-left: auto;
-}
 .connected :is(p, h2, h3, [role="status"]) {
   overflow-wrap: anywhere;
 }
@@ -79,25 +77,28 @@
   background: #cf623519;
   border-left: 3px solid #cd6539;
 }
-.cloud-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: 16px;
-}
-.cloud-metrics h2 {
-  margin-top: 12px;
-}
 @media (max-width: 600px) {
   .connected .card {
     padding: 16px;
   }
-  .connected nav button {
-    padding: 8px;
+}
+
+.live-module .task-details {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.live-module .task-details label {
+  flex: 1;
+  min-width: 140px;
+}
+@media (max-width: 700px) {
+  .live-sub button:last-child {
+    display: none;
   }
-  .connected .cloud-head {
-    gap: 2px;
+  .live-sub select {
+    max-width: 52%;
   }
-  .connected nav {
-    font-size: 12px;
+  .live-home .period-actions {
+    flex-wrap: wrap;
   }
 }

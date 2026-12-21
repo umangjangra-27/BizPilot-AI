@@ -30,6 +30,37 @@ const config = await (
 ).json();
 assert.ok(config.configured === false || config.api === "/api/v1");
 await check("/api/v1/finance/transactions", 401, "application/json");
+if (config.api) {
+  const auth = new URL(config.auth);
+  assert.equal(auth.protocol, "https:");
+  assert.ok(auth.hostname.endsWith(".supabase.co"));
+  const callback = origin + "/connected";
+  // Exercise Supabase's actual redirect policy without sending mail, consuming
+  // an account link, or following the redirect to a misconfigured destination.
+  for (const type of ["signup", "recovery"]) {
+    const url = new URL("/auth/v1/verify", auth);
+    url.search = new URLSearchParams({
+      type,
+      token: "deliberately-invalid-bizpilot-redirect-test",
+      redirect_to: callback,
+    });
+    const response = await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(15000),
+    });
+    assert.ok(
+      [302, 303].includes(response.status),
+      `${type} HTTP ${response.status}`,
+    );
+    const target = new URL(response.headers.get("location"));
+    assert.equal(
+      target.origin + target.pathname,
+      callback,
+      `Check Supabase Site URL and Redirect URLs for ${type}`,
+    );
+  }
+  console.log("Signup and password recovery redirect to", callback);
+}
 console.log(
   "Verified",
   origin,

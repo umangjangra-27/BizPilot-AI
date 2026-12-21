@@ -25,6 +25,7 @@ try {
       console.log("HTTP", r.status(), new URL(r.url()).pathname);
   });
   p.setDefaultTimeout(13000);
+  let signupRedirect, signupChallenge;
   await p.route("https://auth.example.invalid/**", (route) => {
     const headers = {
       "access-control-allow-origin": FRONTEND_ORIGIN,
@@ -37,6 +38,15 @@ try {
       route.request().url().includes("logout")
     )
       return route.fulfill({ status: 204, headers });
+    const url = new URL(route.request().url());
+    if (url.pathname === "/auth/v1/signup") {
+      signupRedirect = url.searchParams.get("redirect_to");
+      signupChallenge = route.request().postDataJSON().code_challenge;
+      return route.fulfill({
+        headers,
+        json: { id: TEST_USER, email: "test@example.invalid" },
+      });
+    }
     return route.fulfill({
       headers,
       json: {
@@ -69,15 +79,57 @@ try {
     );
   };
   try {
-    await p.goto(FRONTEND_ORIGIN + "/connected");
+    await p.goto(
+      FRONTEND_ORIGIN + "/connected#error=access_denied&error_code=otp_expired",
+    );
+    await p
+      .getByText("This link could not sign you in.", { exact: false })
+      .waitFor();
+    assert.equal(p.url(), FRONTEND_ORIGIN + "/connected");
     await click("Create account");
     await fill("Email", "test@example.invalid");
     await fill("Password", "sample-password");
     await click("Register");
+    await text("Sign in to BizPilot AI");
+    assert.equal(signupRedirect, FRONTEND_ORIGIN + "/connected");
+    assert.ok(signupChallenge);
+    assert.equal(
+      await p.getByLabel("Email", { exact: true }).inputValue(),
+      "test@example.invalid",
+    );
+    assert.equal(
+      await p.getByLabel("Password", { exact: true }).inputValue(),
+      "",
+    );
+    assert.equal(p.url(), FRONTEND_ORIGIN + "/connected");
+    await p.goto(signupRedirect + "?code=isolated-signup-code");
     await fill("Full name", "Test User");
+    assert.equal(p.url(), signupRedirect);
+    step("Email confirmation, sign-in fallback and callback cleanup");
     await fill("Workspace name", "QA Studio");
     await click("Create workspace");
-    await text("Completed");
+    await text("Total Revenue");
+    assert.equal(await p.locator(".workspace .metric").count(), 3);
+    assert.equal(await p.locator(".sample-tag").count(), 0);
+    await text("Welcome, Test");
+    await text("No transactions in this period");
+    await p.setViewportSize({ width: 390, height: 840 });
+    await p.screenshot({ path: "database/.local/home-mobile.png" });
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await click("Toggle sidebar");
+    await p
+      .locator("#workspace-sidebar")
+      .getByText("Projects", { exact: true })
+      .click();
+    await fill("Title", "Temporary");
+    await click("Toggle sidebar");
+    await click("Overview");
+    await text("Total Revenue");
+    await p.setViewportSize({ width: 1360, height: 950 });
     step("Profile and dashboard");
     await click("Projects");
     await fill("Title", "Launch");
@@ -85,14 +137,21 @@ try {
     await text("Launch");
     await click("Tasks");
     await fill("Title", "Design brief");
+    await fill("Due date", "2026-01-01");
+    await p.getByRole("combobox", { name: "Priority" }).selectOption("5");
     await click("Save");
+    await text("Due 2026-01-01");
+    await click("Overview");
+    await text("High");
+    await p.locator(".priority").filter({ hasText: "Design brief" }).click();
+    await p.locator(".active-record").waitFor();
     await click("Mark done");
     await text("done");
     await click("Overview");
-    await text("Completed");
+    await text("Total Revenue");
     assert.match(
-      await p.locator(".cloud-metrics").innerText(),
-      /Completed\s+1/,
+      await p.locator(".overview-extra").innerText(),
+      /1 of 1 tasks/,
     );
     await click("Finance");
     await fill("Account name", "Operations");
@@ -107,6 +166,13 @@ try {
     await fill("Signed amount", "87.25");
     await click("Save correction");
     await text("INR 87.25");
+    await click("Overview");
+    await text("Welcome back, Test");
+    assert.match(await p.locator(".metric").first().innerText(), /87[.]25/);
+    await p.getByLabel("Time period").selectOption("7");
+    await p.screenshot({ path: "database/.local/home-desktop.png" });
+    await p.locator(".entry").filter({ hasText: "Sale" }).click();
+    await text("Save correction");
     await p.reload();
     await text("INR 87.25");
     p.once("dialog", (d) => d.accept());
@@ -309,8 +375,39 @@ try {
       step(
         "Import, budgets, recurring, analytics, reports, forecasting and insights",
       );
+      // Simulate the UI presentation of a read-only membership. The API
+      // permission checks run separately against the isolated database.
+      let financeRequests = 0;
+      await p.route("**/api/v1/workspaces?*", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        for (const w of data.items) w.role = "viewer";
+        await route.fulfill({ response, json: data });
+      });
+      p.on("request", (req) => {
+        if (new URL(req.url()).pathname.startsWith("/api/v1/finance/"))
+          financeRequests++;
+      });
+      await p.goto(FRONTEND_ORIGIN + "/connected?check=viewer");
+      await text("Project progress");
+      assert.equal(await p.locator(".metric").count(), 0);
+      assert.equal(await p.getByText("Quick add", { exact: true }).count(), 0);
+      assert.equal(
+        await p
+          .locator("#workspace-sidebar")
+          .getByText("Finance", { exact: true })
+          .count(),
+        0,
+      );
+      assert.equal(financeRequests, 0);
+      step("Viewer dashboard excludes finance requests and creation controls");
+      await p.goto(FRONTEND_ORIGIN + "/demo/overview");
+      await text("Welcome back, Alex");
+      assert.equal(await p.locator(".workspace .metric").count(), 3);
+      await text("Sample data");
+      step("Demo still renders its own sample data");
     } else {
-      await click("Business plans");
+      await click("Business Planner");
       await fill("Plan title", "Stationery");
       await fill(
         "Business idea",
@@ -442,7 +539,7 @@ try {
       await text("Interview office managers");
       step("Planner autosave, tasks and exports");
       if (!["1", "editor"].includes(process.env.PLAN_QA)) {
-        await click("Research");
+        await click("Smart Research");
         await click("quick · 1");
         await fill("Research question", "small business management");
         await click("Search and save");
@@ -457,7 +554,7 @@ try {
         await text("Follow up with independent studies");
         await exportFile("https://doi.org/");
         await p.reload();
-        await click("Research");
+        await click("Smart Research");
         await fill("Search reports", "independent studies");
         await click("Find reports");
         await p
@@ -482,7 +579,7 @@ try {
           }
         }
         step("Crossref export");
-        await click("Competitors");
+        await click("Competitor Intelligence");
         for (const name of ["North Studio", "South Studio"]) {
           if (name === "North Studio") {
             await click("Discover competitors");
@@ -534,8 +631,8 @@ try {
           await p.evaluate(() => window.scrollTo(0, 0));
           await p.screenshot({ path: "database/.local/compare.png" });
         }
-        await click("Research");
-        await click("Competitors");
+        await click("Smart Research");
+        await click("Competitor Intelligence");
         await p
           .getByRole("button", { name: /North Studio.*South Studio/ })
           .first()
@@ -566,7 +663,7 @@ try {
         await click("Delete");
         await text("No saved records on this page.");
         step("Local document analysis");
-        await click("Assistant");
+        await click("AI Assistant");
         await fill("Message", "What is the task count? Answer in a sentence.");
         const started = performance.now();
         await click("Send");
@@ -584,7 +681,7 @@ try {
           Math.round(performance.now() - started),
         );
         await p.reload();
-        await click("Assistant");
+        await click("AI Assistant");
         await click("Open conversation");
         await text("What is the task count? Answer in a sentence.");
         await fill("Message", "How many are complete? Reply briefly.");
@@ -599,7 +696,7 @@ try {
         await click("Stop");
         await p.getByRole("alert").waitFor();
         await p.reload();
-        await click("Assistant");
+        await click("AI Assistant");
         await click("Open conversation");
         await p.locator(".result strong").nth(3).waitFor();
         assert.equal(await p.locator(".result strong").count(), 4);
@@ -616,7 +713,7 @@ try {
         await fill("Email", "test@example.invalid");
         await fill("Password", "sample-password");
         await click("Sign in");
-        await text("Completed");
+        await text("Total Revenue");
         await click("Log out");
         await text("Sign in");
       }

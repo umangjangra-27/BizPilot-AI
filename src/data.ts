@@ -91,6 +91,15 @@ export type State = {
   spaces: { _id: string; business: string }[];
   team: { _id: string; name: string; email: string }[];
 };
+export type WorkspaceState = Pick<
+  State,
+  "name" | "me" | "owner" | "spaces" | "items" | "budget"
+> & {
+  currency?: string;
+  activeSpent?: number;
+  readOnly?: boolean;
+  hideFinance?: boolean;
+};
 export const label = (p: string) =>
   p === "Dashboard"
     ? "Overview"
@@ -99,10 +108,10 @@ export const label = (p: string) =>
       : p;
 export const slug = (p: string) =>
   label(p).toLowerCase().replace(/ & /g, "-").replaceAll(" ", "-");
-export const money = (n: number) =>
+export const money = (n: number, currency = "INR") =>
   n.toLocaleString("en-IN", {
     style: "currency",
-    currency: "INR",
+    currency,
     minimumFractionDigits: Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2,
     maximumFractionDigits: 2,
   });

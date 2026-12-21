@@ -11,9 +11,9 @@ import {
   Search,
   Clock3,
 } from "lucide-react";
-import { day, money, totals, type Row, type State } from "./data";
+import { day, money, totals, type Row, type WorkspaceState } from "./data";
 type Action = {
-  s: State;
+  s: WorkspaceState;
   edit: (r: Row) => void;
   go: (page: string, seed?: string) => void;
 };
@@ -36,7 +36,13 @@ function entry(kind: string): Row {
         : {}),
   };
 }
-export function QuickAdd({ edit }: { edit: Action["edit"] }) {
+export function QuickAdd({
+  edit,
+  hideFinance,
+}: {
+  edit: Action["edit"];
+  hideFinance?: boolean;
+}) {
   const [open, toggle] = useState(false);
   return (
     <div
@@ -57,18 +63,20 @@ export function QuickAdd({ edit }: { edit: Action["edit"] }) {
       </button>
       {open && (
         <div className="drop">
-          {options.map(({ label, kind, icon: Icon }) => (
-            <button
-              key={kind}
-              onClick={() => {
-                toggle(false);
-                edit(entry(kind));
-              }}
-            >
-              <Icon />
-              {label}
-            </button>
-          ))}
+          {options
+            .filter((o) => !hideFinance || o.kind !== "Finance")
+            .map(({ label, kind, icon: Icon }) => (
+              <button
+                key={kind}
+                onClick={() => {
+                  toggle(false);
+                  edit(entry(kind));
+                }}
+              >
+                <Icon />
+                {label}
+              </button>
+            ))}
         </div>
       )}
     </div>
@@ -122,7 +130,7 @@ export function GettingStarted({ s, edit, go }: Action) {
     </section>
   );
 }
-export function due(s: State) {
+export function due(s: WorkspaceState) {
   return s.items
     .filter(
       (x) =>
@@ -139,19 +147,25 @@ export function deadline(date: string) {
 export function Reminders({ s, edit, go }: Action) {
   const rows = due(s),
     open = s.items.filter((r) => r.kind === "Tasks" && r.status !== "Done");
-  const spent = totals(
-    s.items.filter(
-      (r) => r.kind === "Finance" && r.date! > day(-30) && r.date! <= day(),
-    ),
-  )[1];
+  const spent =
+    s.activeSpent ??
+    totals(
+      s.items.filter(
+        (r) => r.kind === "Finance" && r.date! > day(-30) && r.date! <= day(),
+      ),
+    )[1];
   return (
     <div className="drop reminders">
       <h3>Needs attention</h3>
       {s.budget > 0 && spent >= s.budget && (
         <button className="activity" onClick={() => go("Finance")}>
-          <strong>30-day budget reached</strong>
+          <strong>
+            {s.activeSpent === undefined
+              ? "30-day budget reached"
+              : "Active budget reached"}
+          </strong>
           <small>
-            {money(spent)} spent of {money(s.budget)}
+            {money(spent, s.currency)} spent of {money(s.budget, s.currency)}
           </small>
         </button>
       )}
@@ -190,9 +204,9 @@ export function Brief({ s, go, edit }: Action) {
         <button className="activity" onClick={() => go("Finance")}>
           <strong>
             {net < 0
-              ? "Expenses exceeded revenue by " + money(-net)
+              ? "Expenses exceeded revenue by " + money(-net, s.currency)
               : net > 0
-                ? "Revenue exceeded expenses by " + money(net)
+                ? "Revenue exceeded expenses by " + money(net, s.currency)
                 : "Revenue and expenses were equal"}
           </strong>
           <small>
@@ -210,7 +224,9 @@ export function Brief({ s, go, edit }: Action) {
       )}
       {biggest && (
         <button className="activity" onClick={() => edit(biggest)}>
-          <strong>Largest expense · {money(biggest.amount!)}</strong>
+          <strong>
+            Largest expense · {money(biggest.amount!, s.currency)}
+          </strong>
           <small>{biggest.title}</small>
         </button>
       )}

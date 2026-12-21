@@ -13,7 +13,13 @@ import {
   ArrowDownLeft,
   ArrowUpLeft,
 } from "lucide-react";
-import { money, day, totals, type State, type Row } from "./data";
+import {
+  money as formatMoney,
+  day,
+  totals,
+  type WorkspaceState,
+  type Row,
+} from "./data";
 export function Logo() {
   return (
     <span className="logo">
@@ -86,13 +92,18 @@ export function Dashboard({
   edit,
   preview = false,
   analytics = false,
+  currencies,
+  changeCurrency,
 }: {
-  s: State;
+  s: WorkspaceState;
+  currencies?: string[];
+  changeCurrency?: (unit: string) => void;
   go: (p: string, seed?: string) => void;
   edit: (r: Row) => void;
   preview?: boolean;
   analytics?: boolean;
 }) {
+  const money = (n: number) => formatMoney(n, s.currency);
   const [days, setDays] = useState(30);
   const rows = s.items.filter((r) => r.kind === "Finance" && r.date! <= day());
   const period = (a: number, b: number) =>
@@ -135,88 +146,107 @@ export function Dashboard({
               Connected analytics ↗
             </a>
           )}
-          <label className="period">
-            <CalendarDays />
-            Last {days} days
-            <ChevronDown />
+          {currencies && currencies.length > 1 && (
             <select
-              aria-label="Time period"
-              value={days}
-              onChange={(e) => setDays(+e.target.value)}
+              aria-label="Dashboard currency"
+              value={s.currency}
+              onChange={(e) => changeCurrency?.(e.target.value)}
             >
-              {[7, 30, 90].map((n) => (
-                <option key={n} value={n}>
-                  Last {n} days
-                </option>
+              {currencies.map((unit) => (
+                <option key={unit}>{unit}</option>
               ))}
             </select>
-          </label>
-          {!analytics && !preview && <QuickAdd edit={edit} />}
+          )}
+          {!s.hideFinance && (
+            <label className="period">
+              <CalendarDays />
+              Last {days} days
+              <ChevronDown />
+              <select
+                aria-label="Time period"
+                value={days}
+                onChange={(e) => setDays(+e.target.value)}
+              >
+                {[7, 30, 90].map((n) => (
+                  <option key={n} value={n}>
+                    Last {n} days
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!analytics && !preview && !s.readOnly && (
+            <QuickAdd hideFinance={s.hideFinance} edit={edit} />
+          )}
         </div>
       </div>
-      {!analytics && !preview && <GettingStarted s={s} go={go} edit={edit} />}
-      <div className="metrics">
-        {["Total Revenue", "Total Expenses", "Net Cash Flow"].map(
-          (title, i) => {
-            const Icon = [Wallet, ArrowUpLeft, TrendingUp][i],
-              color = ["#7645fa", "#fa8842", "#0bb58a"][i],
-              pct = prev[i]
-                ? ((now[i] - prev[i]) * 100) / Math.abs(prev[i])
-                : 0;
-            return (
-              <button
-                key={title}
-                className="card metric"
-                onClick={() => go("Finance", String(days))}
-              >
-                <span>
-                  <i style={{ background: color + "18", color }}>
-                    <Icon />
-                  </i>
-                  {title}
-                </span>
-                <strong>{money(now[i])}</strong>
-                <small
-                  className={
-                    !prev[i] || !pct
-                      ? "neutral"
-                      : (i === 1 ? pct > 0 : pct < 0)
-                        ? "bad"
-                        : "good"
-                  }
+      {!analytics && !preview && !currencies && (
+        <GettingStarted s={s} go={go} edit={edit} />
+      )}
+      {!s.hideFinance && (
+        <div className="metrics">
+          {["Total Revenue", "Total Expenses", "Net Cash Flow"].map(
+            (title, i) => {
+              const Icon = [Wallet, ArrowUpLeft, TrendingUp][i],
+                color = ["#7645fa", "#fa8842", "#0bb58a"][i],
+                pct = prev[i]
+                  ? ((now[i] - prev[i]) * 100) / Math.abs(prev[i])
+                  : 0;
+              return (
+                <button
+                  key={title}
+                  className="card metric"
+                  onClick={() => go("Finance", String(days))}
                 >
-                  {prev[i] ? (
-                    pct === 0 ? (
-                      "Unchanged"
+                  <span>
+                    <i style={{ background: color + "18", color }}>
+                      <Icon />
+                    </i>
+                    {title}
+                  </span>
+                  <strong>{money(now[i])}</strong>
+                  <small
+                    className={
+                      !prev[i] || !pct
+                        ? "neutral"
+                        : (i === 1 ? pct > 0 : pct < 0)
+                          ? "bad"
+                          : "good"
+                    }
+                  >
+                    {prev[i] ? (
+                      pct === 0 ? (
+                        "Unchanged"
+                      ) : (
+                        <>
+                          {pct < 0 ? <ArrowDownLeft /> : <ArrowUpRight />}
+                          {Math.abs(pct).toFixed(1)}%
+                        </>
+                      )
+                    ) : prev[0] || prev[1] ? (
+                      "Prior value " + money(0)
                     ) : (
-                      <>
-                        {pct < 0 ? <ArrowDownLeft /> : <ArrowUpRight />}
-                        {Math.abs(pct).toFixed(1)}%
-                      </>
-                    )
-                  ) : prev[0] || prev[1] ? (
-                    "Prior value ₹0"
-                  ) : (
-                    "No prior data"
-                  )}
-                </small>
-                <Line
-                  values={data.map((x) => x[i])}
-                  color={color}
-                  id={"line" + i}
-                />
-                <span className="compare">
-                  {prev[i]
-                    ? "vs previous " + days + " days"
-                    : now[i]
-                      ? "This period"
-                      : "No activity"}
-                </span>
-              </button>
-            );
-          },
-        )}
-      </div>
+                      "No prior data"
+                    )}
+                  </small>
+                  <Line
+                    values={data.map((x) => x[i])}
+                    color={color}
+                    id={"line" + i}
+                  />
+                  <span className="compare">
+                    {prev[i]
+                      ? "vs previous " + days + " days"
+                      : now[i]
+                        ? "This period"
+                        : "No activity"}
+                  </span>
+                </button>
+              );
+            },
+          )}
+        </div>
+      )}
       <Performance
         {...{ s, edit, data, days, tasks, rows }}
         go={(p) => go(p, p === "Finance" ? String(days) : "")}

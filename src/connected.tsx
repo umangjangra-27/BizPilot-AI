@@ -6,7 +6,12 @@ import {
   type WorkspaceV1,
   type RequestOptions,
 } from "./api/v1";
-import { Logo } from "./dashboard";
+import { Dashboard, Logo } from "./dashboard";
+import { Workspace } from "./workspace";
+import { motion } from "framer-motion";
+import { allPages, loadOverview, dashboardRecords } from "./live-overview";
+import { type Row, type WorkspaceState } from "./data";
+const Extras = React.lazy(() => import("./overview"));
 import { Theme, Loading } from "./ui/common";
 import { AIOrb } from "./orb";
 import { ArrowLeft, LogOut, Plus, Download } from "lucide-react";
@@ -30,17 +35,7 @@ type RecordItem = {
   currency?: string;
   account_id?: string;
   project_id?: string;
-};
-type Overview = {
-  projects: number;
-  tasks: number;
-  completed: number;
-  balances?: {
-    currency: string;
-    revenue: string;
-    expenses: string;
-    net: string;
-  }[];
+  due_at?: string;
 };
 const sections = {
   Overview: "",
@@ -55,19 +50,38 @@ const sections = {
   Reports: "/reports",
 };
 type Tab = keyof typeof sections;
+const destination: Record<string, Tab> = {
+  Dashboard: "Overview",
+  "AI Assistant": "Assistant",
+  "Smart Research": "Research",
+  "Business Planner": "Business plans",
+  Analytics: "Finance",
+  Finance: "Finance",
+  Forecasting: "Finance",
+  Competitors: "Competitors",
+  Projects: "Projects",
+  Tasks: "Tasks",
+  Documents: "Documents",
+  Reports: "Reports",
+};
+const pageName = (t: Tab) =>
+  t === "Finance"
+    ? "Finance"
+    : (Object.keys(destination).find((k) => destination[k] === t) ??
+      "Dashboard");
 const failure = (e: unknown) =>
   e instanceof Error ? e.message : "Request failed";
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="connected">
-      <header>
+    <main className="auth">
+      <div className="auth-top">
         <a href="/">
           <Logo />
         </a>
         <Theme />
-      </header>
+      </div>
       {children}
-    </div>
+    </main>
   );
 }
 export default function Connected() {
@@ -144,7 +158,7 @@ export default function Connected() {
         window.history.replaceState(null, "", location.pathname);
         if (!code || (await client.auth.exchangeCodeForSession(code)).error)
           setNotice(
-            "This link has expired or was opened in a different browser. Request a new link in this browser.",
+            "This link could not sign you in. If you already confirmed your email, sign in below. For a password reset, request a new link and open it in this browser.",
           );
       }
       if (active) setSession({ client, api });
@@ -157,7 +171,7 @@ export default function Connected() {
   if (offline)
     return (
       <Shell>
-        <section className="card stack narrow">
+        <section className="card">
           <h2>PostgreSQL workspace</h2>
           <p role="alert">{offline}</p>
           {import.meta.env.ACCOUNTS_AVAILABLE && (
@@ -172,7 +186,7 @@ export default function Connected() {
     return (
       <Shell>
         <form
-          className="card stack narrow"
+          className="card"
           onSubmit={async (e) => {
             e.preventDefault();
             const password = String(
@@ -218,16 +232,11 @@ export default function Connected() {
         </form>
       </Shell>
     );
-  if (user)
-    return (
-      <Shell>
-        <Directory key={user} api={session.api} />
-      </Shell>
-    );
+  if (user) return <Directory key={user} user={user} api={session.api} />;
   return (
     <Shell>
       <form
-        className="card stack narrow"
+        className="card"
         onSubmit={async (e) => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
@@ -257,10 +266,13 @@ export default function Connected() {
                 })
               : await session.client.auth.signInWithPassword(input);
             if (result.error) throw result.error;
-            if (!result.data.session)
+            if (signup && !result.data.session) {
+              window.history.replaceState(null, "", location.pathname);
+              setSignup(false);
               setNotice(
-                "Check your email and open the confirmation link in this browser.",
+                "Check your email and open the confirmation link in this browser. If the link doesn't bring you back, return here and sign in after confirming.",
               );
+            }
           } catch (err) {
             setNotice(failure(err));
           } finally {
@@ -290,6 +302,7 @@ export default function Connected() {
           <label>
             Password
             <input
+              key={signup ? "register" : "login"}
               type="password"
               autoComplete={signup ? "new-password" : "current-password"}
               name="password"
@@ -310,6 +323,7 @@ export default function Connected() {
         </button>
         <button
           type="button"
+          disabled={busy}
           onClick={() => {
             setSignup(!forgot && !signup);
             setForgot(false);
@@ -342,17 +356,7 @@ export default function Connected() {
     </Shell>
   );
 }
-async function allPages<T>(fetchPage: (offset: number) => Promise<PageV1<T>>) {
-  const items: T[] = [];
-  for (;;) {
-    const result = await fetchPage(items.length);
-    items.push(...result.items);
-    if (!result.has_more) return items;
-    if (!result.items.length)
-      throw Error("Incomplete page. Refresh the workspace.");
-  }
-}
-function Directory({ api }: { api: API }) {
+function Directory({ api, user }: { api: API; user: string }) {
   const [protect, protectPlan] = useState(false);
   const [spaces, set] = useState<WorkspaceV1[]>([]),
     [name, profile] = useState<string | null>(),
@@ -384,53 +388,40 @@ function Directory({ api }: { api: API }) {
     void load();
   }, []);
   const space = spaces.find((w) => w.id === current);
+  const logout = async () => {
+    try {
+      await api.logout();
+    } catch (e) {
+      fail(failure(e));
+    }
+  };
+  if (space && !adding && name !== undefined) {
+    return (
+      <Board
+        key={current}
+        api={api}
+        space={space}
+        protect={protect}
+        protectPlan={protectPlan}
+        user={user}
+        name={name || space.name}
+        spaces={spaces}
+        errorMessage={error}
+        exit={logout}
+        switchSpace={(id) => {
+          fail("");
+          window.history.replaceState(null, "", location.pathname);
+          choose(id);
+        }}
+        newWorkspace={() => {
+          fail("");
+          add(true);
+        }}
+      />
+    );
+  }
   return (
-    <main>
-      <div className="flex cloud-head">
-        {spaces.length > 0 && (
-          <>
-            <select
-              aria-label="Workspace"
-              disabled={protect}
-              value={current}
-              onChange={(e) => {
-                if (location.hash.startsWith("#planner/"))
-                  window.history.replaceState(null, "", "#planner");
-                choose(e.target.value);
-              }}
-            >
-              {spaces.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} · {w.role}
-                </option>
-              ))}
-            </select>
-            <button disabled={protect} onClick={() => add(!adding)}>
-              {adding ? (
-                "Cancel"
-              ) : (
-                <>
-                  <Plus />
-                  New workspace
-                </>
-              )}
-            </button>
-          </>
-        )}
-        <button
-          disabled={protect}
-          onClick={async () => {
-            try {
-              await api.logout();
-            } catch (e) {
-              fail(failure(e));
-            }
-          }}
-        >
-          <LogOut />
-          Log out
-        </button>
-      </div>
+    <Shell>
       {error && (
         <p role="alert">
           {error} <button onClick={load}>Retry</button>
@@ -438,9 +429,9 @@ function Directory({ api }: { api: API }) {
       )}
       {name === undefined ? (
         !error && <Loading />
-      ) : !space || adding ? (
+      ) : (
         <form
-          className="card stack narrow"
+          className="card"
           onSubmit={async (e) => {
             e.preventDefault();
             const values = new FormData(e.currentTarget);
@@ -479,17 +470,17 @@ function Directory({ api }: { api: API }) {
           <button className="primary" disabled={busy}>
             Create workspace
           </button>
+          {adding && (
+            <button type="button" disabled={busy} onClick={() => add(false)}>
+              Cancel
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={logout}>
+            <LogOut /> Log out
+          </button>
         </form>
-      ) : (
-        <Board
-          protect={protect}
-          protectPlan={protectPlan}
-          key={current}
-          api={api}
-          space={space}
-        />
       )}
-    </main>
+    </Shell>
   );
 }
 function describeAnalysis(
@@ -520,6 +511,13 @@ function describeAnalysis(
     .join("\n\n");
 }
 function Board({
+  user,
+  name,
+  spaces,
+  exit,
+  newWorkspace,
+  switchSpace,
+  errorMessage,
   api,
   space,
   protect,
@@ -529,10 +527,19 @@ function Board({
   space: WorkspaceV1;
   protect: boolean;
   protectPlan: (on: boolean) => void;
+  user: string;
+  name: string;
+  spaces: WorkspaceV1[];
+  exit: () => void;
+  newWorkspace: () => void;
+  switchSpace: (id: string) => void;
+  errorMessage: string;
 }) {
   const [tab, select] = useState<Tab>(
       ["owner", "admin"].includes(space.role) &&
-        ["#finance", "#forecasting", "#analytics"].includes(location.hash)
+        ["#finance", "#forecasting", "#analytics", "#budgets"].includes(
+          location.hash,
+        )
         ? "Finance"
         : location.hash.startsWith("#planner")
           ? "Business plans"
@@ -543,7 +550,17 @@ function Board({
               : "Overview",
     ),
     [rows, set] = useState<RecordItem[]>([]),
-    [overview, stats] = useState<Overview>(),
+    [overview, stats] = useState<Awaited<ReturnType<typeof loadOverview>>>(),
+    [preferred, chooseCurrency] = useState("INR"),
+    [financePage, setFinancePage] = useState(
+      location.hash === "#analytics"
+        ? "Analytics"
+        : location.hash === "#forecasting"
+          ? "Forecasting"
+          : "Finance",
+    ),
+    [financeStart, setFinanceStart] = useState(0),
+    [selectedRow, focusRow] = useState<Row>(),
     [links, link] = useState<RecordItem[]>([]),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
@@ -595,7 +612,7 @@ function Board({
     )
       return;
     if (!path) {
-      stats(await call(admin ? "/analytics/overview" : "/analytics/projects"));
+      stats(await loadOverview(call, admin));
       return;
     }
     const extra = tab === "Tasks" ? "/projects" : "";
@@ -618,7 +635,27 @@ function Board({
   useEffect(() => {
     void run(load);
   }, [tab, offset]);
-  function navigate(t: Tab) {
+  useEffect(() => {
+    if (!busy && selectedRow?._id)
+      document
+        .querySelector(".active-record")
+        ?.scrollIntoView({ block: "center" });
+  }, [busy, selectedRow]);
+  function navigate(t: Tab, pageKey = pageName(t), record?: Row) {
+    if (protect || busy) return;
+    const hash =
+      pageKey === "Budgets" ? "#budgets" : "#" + pageKey.toLowerCase();
+    if (t === "Finance") {
+      setFinanceStart((n) => n + 1);
+      setFinancePage(pageKey === "Budgets" ? "Finance" : pageKey);
+    }
+    const index = record
+      ? overview?.items
+          .filter((r) => r.kind === record.kind)
+          .findIndex((r) => r._id === record._id)
+      : -1;
+    focusRow(record);
+    window.scrollTo(0, 0);
     window.history.replaceState(
       window.history.state,
       "",
@@ -626,13 +663,15 @@ function Board({
         location.search +
         (t === "Business plans"
           ? "#planner"
-          : t === "Research" || t === "Competitors" || t === "Finance"
-            ? "#" + t.toLowerCase()
-            : ""),
+          : t === "Finance"
+            ? hash
+            : t === "Research" || t === "Competitors"
+              ? "#" + t.toLowerCase()
+              : ""),
     );
     select(t);
     set([]);
-    page(0);
+    page(index && index > 0 ? Math.floor(index / 25) * 25 : 0);
     next(false);
     link([]);
     edit(undefined);
@@ -640,7 +679,6 @@ function Board({
     fail("");
     open("");
     history([]);
-    stats(undefined);
   }
   async function read(id: string) {
     type Entry = { role: string; body: string };
@@ -685,7 +723,11 @@ function Board({
     if (tab === "Documents") {
       await api.upload(space.id, f.get("file") as File);
     } else {
-      if (tab === "Tasks") data.project_id = val("project");
+      if (tab === "Tasks") {
+        data.project_id = val("project");
+        data.priority = Number(val("priority"));
+        if (val("due")) data.due_at = val("due") + "T00:00:00Z";
+      }
       if (tab === "Reports") data.body = val("body");
       await call(path + (editing ? "/" + editing.id : ""), {
         method: editing ? "PATCH" : "POST",
@@ -712,329 +754,404 @@ function Board({
     intel = tab === "Research" || tab === "Competitors",
     finance = tab === "Finance",
     tasks = tab === "Tasks";
+  const pageKey = finance ? financePage : pageName(tab);
+  const available = Object.keys(destination).filter(
+    (k) => admin || !["Reports", "Finance"].includes(destination[k]),
+  );
+  const go = (key: string) => {
+    if (key === "Budgets" && admin) navigate("Finance", "Budgets");
+    else if (available.includes(key) && key !== pageKey)
+      navigate(destination[key], key);
+  };
+  const openItem = (row: Row) => {
+    if (destination[row.kind] === tab && tab !== "Finance") {
+      const index = overview?.items
+        .filter((r) => r.kind === row.kind)
+        .findIndex((r) => r._id === row._id);
+      if (index !== undefined && index >= 0) page(Math.floor(index / 25) * 25);
+      focusRow(row);
+      return;
+    }
+    if (available.includes(row.kind))
+      navigate(destination[row.kind], row.kind, row);
+  };
+  const records = React.useMemo(
+    () => dashboardRecords(overview, preferred),
+    [overview, preferred],
+  );
+  const state: WorkspaceState = {
+    ...records,
+    name,
+    me: user,
+    owner: space.id,
+    spaces: spaces.map((w) => ({
+      _id: w.id,
+      business: w.name + " · " + w.role,
+    })),
+    hideFinance: !admin,
+    readOnly: !write,
+  };
   return (
-    <div className="stack">
-      <nav aria-label="Workspace sections">
-        {(Object.keys(sections) as Tab[])
-          .filter((t) => admin || !["Finance", "Reports"].includes(t))
-          .map((t) => (
-            <button
-              disabled={busy || protect}
-              key={t}
-              aria-current={t === tab ? "page" : undefined}
-              className={tab === t ? "active" : ""}
-              onClick={() => {
-                if (t !== tab) navigate(t);
-              }}
-            >
-              {t}
-            </button>
-          ))}
-      </nav>
-      {finance && admin ? (
-        <React.Suspense fallback={<Loading />}>
-          <FinancialWorkspace space={space} api={api} />
-        </React.Suspense>
-      ) : plan ? (
-        <React.Suspense fallback={<Loading />}>
-          <Planner api={api} space={space} protect={protectPlan} />
-        </React.Suspense>
-      ) : intel ? (
-        <React.Suspense fallback={<Loading />}>
-          <Intelligence
-            api={api}
-            space={space}
-            competitors={tab === "Competitors"}
-            navigate={navigate}
-          />
-        </React.Suspense>
-      ) : (
-        <>
-          <div className="between">
-            <h2>{tab}</h2>
-            {chat && thread && (
-              <button
-                disabled={busy}
-                onClick={() => {
-                  open("");
-                  history([]);
-                }}
-              >
-                <Plus />
-                New conversation
-              </button>
-            )}
-          </div>
-          {busy && (
-            <div role="status" className="flex">
-              {chat && <AIOrb state={partial ? "streaming" : "thinking"} />}{" "}
-              {partial || "Working…"}
-              {streaming && (
-                <button onClick={() => controller.current?.abort()}>
-                  Stop
-                </button>
+    <Workspace
+      s={state}
+      page={pageKey}
+      go={go}
+      edit={openItem}
+      available={available}
+      locked={busy || protect}
+      {...{ newWorkspace, exit, switchSpace }}
+    >
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      <motion.div
+        key={tab}
+        initial={{ opacity: 0, y: 7 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        className={
+          tab === "Overview" ? "live-home" : "connected live-module stack"
+        }
+      >
+        {finance && admin ? (
+          <React.Suspense fallback={<Loading />}>
+            <FinancialWorkspace
+              key={financeStart}
+              space={space}
+              api={api}
+              initialCurrency={records.currency}
+              selectedEntry={overview?.transactions.find(
+                (t) => t.id === selectedRow?._id,
               )}
-            </div>
-          )}
-          {error && (
-            <p role="alert">
-              {error}
-              <button disabled={busy} onClick={() => run(load)}>
-                Reload
-              </button>
-            </p>
-          )}
-          {message && <p className="card result">{message}</p>}
-          {tab === "Overview" && overview && (
-            <div className="cloud-metrics">
-              {[
-                ["Projects", overview.projects],
-                ["Tasks", overview.tasks],
-                ["Completed", overview.completed],
-                ...(overview.balances || []).flatMap((b) => [
-                  ["Revenue", b.currency + " " + b.revenue],
-                  ["Expenses", b.currency + " " + b.expenses],
-                  ["Net", b.currency + " " + b.net],
-                ]),
-              ].map(([k, v], i) => (
-                <section className="card" key={i}>
-                  <small>{k}</small>
-                  <h2>{v}</h2>
-                </section>
-              ))}
-            </div>
-          )}
-          {chat && (
-            <>
-              <p>
-                {local
-                  ? "Local AI · Recent messages and workspace counts are used."
-                  : "Workspace queries · Ask for projects or open tasks."}
-              </p>
-              {messages.map((m, i) => (
-                <div className="card result" key={i}>
-                  <strong>{m.role === "user" ? "You" : "Assistant"}</strong>
-                  <p>{m.body}</p>
-                </div>
-              ))}
-            </>
-          )}
-          {path &&
-            write &&
-            (tasks && !links.length ? (
-              <p>Create a project first.</p>
-            ) : (
-              <form
-                key={tab + (editing?.id || "")}
-                className="card stack"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget;
-                  void run(() => save(form));
-                }}
-              >
-                {chat ? (
-                  <label>
-                    Message
-                    <textarea name="message" required maxLength={4000} />
-                  </label>
-                ) : docs ? (
-                  <label>
-                    Upload UTF-8 text or CSV, up to 5 MB
-                    <input
-                      required
-                      type="file"
-                      name="file"
-                      accept=".txt,.csv"
-                    />
-                  </label>
-                ) : (
-                  <label>
-                    Title
-                    <input
-                      name="title"
-                      defaultValue={editing?.title || editing?.description}
-                      required
-                      maxLength={200}
-                    />
-                  </label>
-                )}
-                {tasks && (
-                  <label>
-                    Project
-                    <select name="project">
-                      {links.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {tab === "Reports" && (
-                  <label>
-                    Report text
-                    <textarea required name="body" />
-                  </label>
-                )}
-                <div className="flex">
-                  <button className="primary" disabled={busy}>
-                    {chat
-                      ? "Send"
-                      : editing
-                        ? "Save changes"
-                        : docs
-                          ? "Upload"
-                          : "Save"}
-                  </button>
-                  {editing && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        edit(undefined);
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </form>
-            ))}
-          {path && !busy && !rows.length && (
-            <p>No saved records on this page.</p>
-          )}
-          {rows.map((r) => (
-            <section className="card stack" key={r.id}>
+              onSection={setFinancePage}
+            />
+          </React.Suspense>
+        ) : plan ? (
+          <React.Suspense fallback={<Loading />}>
+            <Planner api={api} space={space} protect={protectPlan} />
+          </React.Suspense>
+        ) : intel ? (
+          <React.Suspense fallback={<Loading />}>
+            <Intelligence
+              api={api}
+              space={space}
+              competitors={tab === "Competitors"}
+              navigate={navigate}
+            />
+          </React.Suspense>
+        ) : (
+          <>
+            {tab !== "Overview" && (
               <div className="between">
-                <h3>{r.title || r.description || r.file_name || r.name}</h3>
-                <strong>{r.status || r.upload_status || r.amount}</strong>
-              </div>
-              {r.body && <p className="result">{r.body}</p>}
-              <div className="flex">
-                {chat && (
-                  <button disabled={busy} onClick={() => run(() => read(r.id))}>
-                    Open conversation
-                  </button>
-                )}
-                {write && tab === "Projects" && (
+                <h2>{tab}</h2>
+                {chat && thread && (
                   <button
                     disabled={busy}
                     onClick={() => {
-                      edit(r);
-                      window.scrollTo(0, 0);
+                      open("");
+                      history([]);
                     }}
                   >
-                    Edit
+                    <Plus />
+                    New conversation
                   </button>
                 )}
-                {write && tasks && (
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () => {
-                        await call(path + "/" + r.id, {
-                          method: "PATCH",
-                          body: {
-                            status: r.status === "done" ? "todo" : "done",
-                          },
-                        });
-                        await load();
-                      })
-                    }
-                  >
-                    {r.status === "done" ? "Reopen" : "Mark done"}
+              </div>
+            )}
+            {busy && (
+              <div role="status" className="flex">
+                {chat && <AIOrb state={partial ? "streaming" : "thinking"} />}{" "}
+                {partial || "Working…"}
+                {streaming && (
+                  <button onClick={() => controller.current?.abort()}>
+                    Stop
                   </button>
                 )}
-                {tab === "Reports" && (
-                  <button
-                    disabled={busy}
-                    onClick={() => run(() => download(r.id))}
-                  >
-                    <Download />
-                    Export
-                  </button>
+              </div>
+            )}
+            {error && (
+              <p role="alert">
+                {error}
+                <button disabled={busy} onClick={() => run(load)}>
+                  Reload
+                </button>
+              </p>
+            )}
+            {message && <p className="card result">{message}</p>}
+            {tab === "Overview" && !busy && !error && overview && (
+              <>
+                <Dashboard
+                  s={state}
+                  go={go}
+                  edit={openItem}
+                  currencies={records.currencies}
+                  changeCurrency={chooseCurrency}
+                />
+                <React.Suspense fallback={<Loading />}>
+                  <Extras s={state} go={go} edit={openItem} />
+                </React.Suspense>
+              </>
+            )}
+            {chat && (
+              <>
+                <p>
+                  {local
+                    ? "Local AI · Recent messages and workspace counts are used."
+                    : "Workspace queries · Ask for projects or open tasks."}
+                </p>
+                {messages.map((m, i) => (
+                  <div className="card result" key={i}>
+                    <strong>{m.role === "user" ? "You" : "Assistant"}</strong>
+                    <p>{m.body}</p>
+                  </div>
+                ))}
+              </>
+            )}
+            {path &&
+              write &&
+              (tasks && !links.length ? (
+                <button className="soft" onClick={() => go("Projects")}>
+                  Create a project first
+                </button>
+              ) : (
+                <form
+                  key={tab + (editing?.id || "")}
+                  className="card stack"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const form = e.currentTarget;
+                    void run(() => save(form));
+                  }}
+                >
+                  {chat ? (
+                    <label>
+                      Message
+                      <textarea name="message" required maxLength={4000} />
+                    </label>
+                  ) : docs ? (
+                    <label>
+                      Upload UTF-8 text or CSV, up to 5 MB
+                      <input
+                        required
+                        type="file"
+                        name="file"
+                        accept=".txt,.csv"
+                      />
+                    </label>
+                  ) : (
+                    <label>
+                      Title
+                      <input
+                        name="title"
+                        defaultValue={editing?.title || editing?.description}
+                        required
+                        maxLength={200}
+                      />
+                    </label>
+                  )}
+                  {tasks && (
+                    <label>
+                      Project
+                      <select name="project">
+                        {links.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {tasks && (
+                    <div className="flex task-details">
+                      <label>
+                        Due date
+                        <input name="due" type="date" />
+                      </label>
+                      <label>
+                        Priority
+                        <select name="priority" defaultValue="3">
+                          <option value="5">High</option>
+                          <option value="3">Medium</option>
+                          <option value="1">Low</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                  {tab === "Reports" && (
+                    <label>
+                      Report text
+                      <textarea required name="body" />
+                    </label>
+                  )}
+                  <div className="flex">
+                    <button className="primary" disabled={busy}>
+                      {chat
+                        ? "Send"
+                        : editing
+                          ? "Save changes"
+                          : docs
+                            ? "Upload"
+                            : "Save"}
+                    </button>
+                    {editing && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          edit(undefined);
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+                </form>
+              ))}
+            {path && !busy && !rows.length && (
+              <p>No saved records on this page.</p>
+            )}
+            {rows.map((r) => (
+              <section
+                className={
+                  "card stack" +
+                  (r.id === selectedRow?._id ? " active-record" : "")
+                }
+                key={r.id}
+              >
+                <div className="between">
+                  <h3>{r.title || r.description || r.file_name || r.name}</h3>
+                  <strong>{r.status || r.upload_status || r.amount}</strong>
+                </div>
+                {tasks && r.due_at && (
+                  <small>Due {r.due_at.slice(0, 10)}</small>
                 )}
-                {docs && r.upload_status === "ready" && (
-                  <>
-                    {write && (
+                {r.body && <p className="result">{r.body}</p>}
+                <div className="flex">
+                  {chat && (
+                    <button
+                      disabled={busy}
+                      onClick={() => run(() => read(r.id))}
+                    >
+                      Open conversation
+                    </button>
+                  )}
+                  {write && tab === "Projects" && (
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        edit(r);
+                        window.scrollTo(0, 0);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {write && tasks && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          await call(path + "/" + r.id, {
+                            method: "PATCH",
+                            body: {
+                              status: r.status === "done" ? "todo" : "done",
+                            },
+                          });
+                          await load();
+                        })
+                      }
+                    >
+                      {r.status === "done" ? "Reopen" : "Mark done"}
+                    </button>
+                  )}
+                  {tab === "Reports" && (
+                    <button
+                      disabled={busy}
+                      onClick={() => run(() => download(r.id))}
+                    >
+                      <Download />
+                      Export
+                    </button>
+                  )}
+                  {docs && r.upload_status === "ready" && (
+                    <>
+                      {write && (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            run(async () => {
+                              const res = await call<{
+                                result: Parameters<typeof describeAnalysis>[0];
+                              }>(
+                                path +
+                                  "/" +
+                                  r.id +
+                                  (local ? "/summary" : "/analyse"),
+                                { method: "POST" },
+                              );
+                              show(describeAnalysis(res.result));
+                            })
+                          }
+                        >
+                          {local ? "Summarize locally" : "Analyse text"}
+                        </button>
+                      )}
                       <button
                         disabled={busy}
                         onClick={() =>
                           run(async () => {
                             const res = await call<{
                               result: Parameters<typeof describeAnalysis>[0];
-                            }>(
-                              path +
-                                "/" +
-                                r.id +
-                                (local ? "/summary" : "/analyse"),
-                              { method: "POST" },
-                            );
+                            }>(path + "/" + r.id + "/analysis");
                             show(describeAnalysis(res.result));
                           })
                         }
                       >
-                        {local ? "Summarize locally" : "Analyse text"}
+                        View result
                       </button>
-                    )}
+                    </>
+                  )}
+                  {write && tab !== "Reports" && (
                     <button
                       disabled={busy}
-                      onClick={() =>
-                        run(async () => {
-                          const res = await call<{
-                            result: Parameters<typeof describeAnalysis>[0];
-                          }>(path + "/" + r.id + "/analysis");
-                          show(describeAnalysis(res.result));
-                        })
-                      }
+                      onClick={() => {
+                        if (confirm("Remove this record from the workspace?"))
+                          void run(async () => {
+                            await call(path + "/" + r.id, { method: "DELETE" });
+                            if (thread === r.id) {
+                              open("");
+                              history([]);
+                            }
+                            if (editing?.id === r.id) {
+                              edit(undefined);
+                            }
+                            await load();
+                          });
+                      }}
                     >
-                      View result
+                      Delete
                     </button>
-                  </>
-                )}
-                {write && tab !== "Reports" && (
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      if (confirm("Remove this record from the workspace?"))
-                        void run(async () => {
-                          await call(path + "/" + r.id, { method: "DELETE" });
-                          if (thread === r.id) {
-                            open("");
-                            history([]);
-                          }
-                          if (editing?.id === r.id) {
-                            edit(undefined);
-                          }
-                          await load();
-                        });
-                    }}
-                  >
-                    Delete
-                  </button>
-                )}
+                  )}
+                </div>
+              </section>
+            ))}
+            {(offset > 0 || more) && (
+              <div className="flex">
+                <button
+                  disabled={!offset || busy}
+                  onClick={() => page(offset - 25)}
+                >
+                  <ArrowLeft />
+                  Previous
+                </button>
+                <button
+                  disabled={!more || busy}
+                  onClick={() => page(offset + 25)}
+                >
+                  Next
+                </button>
               </div>
-            </section>
-          ))}
-          {(offset > 0 || more) && (
-            <div className="flex">
-              <button
-                disabled={!offset || busy}
-                onClick={() => page(offset - 25)}
-              >
-                <ArrowLeft />
-                Previous
-              </button>
-              <button
-                disabled={!more || busy}
-                onClick={() => page(offset + 25)}
-              >
-                Next
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </div>
+            )}
+          </>
+        )}
+      </motion.div>
+    </Workspace>
   );
 }

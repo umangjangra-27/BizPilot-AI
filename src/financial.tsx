@@ -34,7 +34,7 @@ import { Button } from "./ui/button";
 import "./financial.css";
 
 type API = ReturnType<typeof createV1Client>;
-type Account = { id: string; name: string; currency: string };
+export type Account = { id: string; name: string; currency: string };
 type Project = { id: string; title: string };
 type Balance = {
   account_id: string;
@@ -51,7 +51,7 @@ type Criteria = {
   project_id?: string;
   origin?: string;
 };
-type Entry = {
+export type Entry = {
   id: string;
   account_id: string;
   amount: string;
@@ -64,7 +64,7 @@ type Entry = {
   product: string | null;
   origin: "manual" | "import";
 };
-type Budget = {
+export type Budget = {
   id: string;
   account_id: string;
   category: string;
@@ -680,18 +680,26 @@ function Forecast({ p, scope }: { p: Projection; scope: string }) {
   );
 }
 export default function FinancialWorkspace({
+  initialCurrency,
+  selectedEntry,
+  onSection,
   space,
   api,
 }: {
   space: WorkspaceV1;
   api: API;
+  initialCurrency?: string;
+  selectedEntry?: Entry;
+  onSection?: (section: string) => void;
 }) {
   const initial =
-    location.hash === "#forecasting"
-      ? "Forecasting"
-      : location.hash === "#finance"
-        ? "Transactions"
-        : "Analytics";
+    location.hash === "#budgets"
+      ? "Budgets"
+      : location.hash === "#forecasting"
+        ? "Forecasting"
+        : location.hash === "#finance"
+          ? "Transactions"
+          : "Analytics";
   const [tab, select] = useState<Tab>(initial),
     reduce = useReducedMotion();
   const [accounts, setAccounts] = useState<Account[]>([]),
@@ -700,7 +708,7 @@ export default function FinancialWorkspace({
     [categories, cats] = useState<string[]>([]),
     [projects, teams] = useState<Project[]>([]);
   const [filter, setFilter] = useState<Criteria>({
-      currency: "INR",
+      currency: initialCurrency || "INR",
       start: yearAgo(),
       end: today(),
     }),
@@ -714,7 +722,7 @@ export default function FinancialWorkspace({
     [forecast, predict] = useState<Projection>(),
     [metric, measure] = useState("revenue"),
     [answer, explain] = useState<Answer>();
-  const [editing, edit] = useState<Entry>(),
+  const [editing, edit] = useState<Entry | undefined>(selectedEntry),
     [budget, changeBudget] = useState<Budget>(),
     [rule, changeRule] = useState<Rule>(),
     [accountEdit, rename] = useState<Account>();
@@ -915,6 +923,7 @@ export default function FinancialWorkspace({
   function switchTab(t: Tab) {
     void run(async () => {
       select(t);
+      onSection?.(t === "Analytics" || t === "Forecasting" ? t : "Finance");
       read(undefined);
       explain(undefined);
       predict(undefined);

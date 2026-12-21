@@ -3,13 +3,13 @@ import React from "react";
 import { BarChart, Bar, XAxis, ResponsiveContainer, Tooltip } from "recharts";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
-import { pages, type State, type Row } from "./data";
+import { pages, type WorkspaceState, type Row } from "./data";
 export default function Overview({
   s,
   go,
   edit,
 }: {
-  s: State;
+  s: WorkspaceState & { ai?: boolean };
   go: (page: string, seed?: string) => void;
   edit: (item: Row) => void;
 }) {
@@ -28,7 +28,12 @@ export default function Overview({
     ].includes(x.kind),
   );
   const insight = reports.find((r) => r.kind === "Decision Advisor");
-  const counts = ["To do", "In progress", "Done"].map((name) => ({
+  const counts = [
+    "To do",
+    "In progress",
+    ...(tasks.some((t) => t.status === "Blocked") ? ["Blocked"] : []),
+    "Done",
+  ].map((name) => ({
     name,
     tasks: tasks.filter((x) => x.status === name).length,
   }));
@@ -50,7 +55,7 @@ export default function Overview({
   return (
     <div className="overview-extra">
       <div className="extras">
-        <Brief {...{ s, go, edit }} />
+        {!s.hideFinance && <Brief {...{ s, go, edit }} />}
         <motion.section
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
@@ -109,40 +114,55 @@ export default function Overview({
             <p>Tasks will appear here as you create them.</p>
           )}
         </section>
-        <section className="card composer">
-          <h3>
-            <Sparkles /> AI insights
-          </h3>
-          {insight ? (
-            list([insight])
-          ) : (
-            <p>
-              {s.ai
-                ? "Ask the advisor to compare options based on recent records."
-                : "Write down the decision and compare your options in a saved draft."}
-            </p>
-          )}
-          <button
-            className="link"
-            onClick={() =>
-              go(
-                "Decision Advisor",
-                "Review recent business records. Identify risks, assumptions and next actions.",
-              )
-            }
-          >
-            {s.ai ? "Review with advisor" : "Start a decision draft"}{" "}
-            <ArrowRight />
-          </button>
-        </section>
-        <section className="card">
-          <h3>Research activity</h3>
-          {list(research)}
-        </section>
-        <section className="card">
-          <h3>Recent reports</h3>
-          {list(reports)}
-        </section>
+        {s.currency ? (
+          <section className="card composer">
+            <h3>
+              <Sparkles /> AI Assistant
+            </h3>
+            <p>Ask about your projects and open tasks.</p>
+            <button className="link" onClick={() => go("AI Assistant")}>
+              Open assistant <ArrowRight />
+            </button>
+          </section>
+        ) : (
+          <>
+            {" "}
+            <section className="card composer">
+              <h3>
+                <Sparkles /> AI insights
+              </h3>
+              {insight ? (
+                list([insight])
+              ) : (
+                <p>
+                  {s.ai
+                    ? "Ask the advisor to compare options based on recent records."
+                    : "Write down the decision and compare your options in a saved draft."}
+                </p>
+              )}
+              <button
+                className="link"
+                onClick={() =>
+                  go(
+                    "Decision Advisor",
+                    "Review recent business records. Identify risks, assumptions and next actions.",
+                  )
+                }
+              >
+                {s.ai ? "Review with advisor" : "Start a decision draft"}{" "}
+                <ArrowRight />
+              </button>
+            </section>
+            <section className="card">
+              <h3>Research activity</h3>
+              {list(research)}
+            </section>
+            <section className="card">
+              <h3>Recent reports</h3>
+              {list(reports)}
+            </section>
+          </>
+        )}
         <section className="card">
           <h3>Workspace activity</h3>
           {list(s.items.filter((x) => x.kind !== "Log"))}

@@ -10,7 +10,13 @@ import {
   ChartSpline,
   ListChecks,
 } from "lucide-react";
-import { day, totals, money, type Row, type State } from "./data";
+import {
+  day,
+  totals,
+  money as formatMoney,
+  type Row,
+  type WorkspaceState,
+} from "./data";
 
 type Actions = { go: (p: string) => void; edit: (r: Row) => void };
 export const shortDate = (date: string) =>
@@ -25,14 +31,17 @@ function axis(max: number) {
   return (Math.ceil((max / unit) * 2) * unit) / 2 || 1;
 }
 function Trend({
+  currency,
   data,
   days,
   go,
 }: {
+  currency?: string;
   data: number[][];
   days: number;
   go: Actions["go"];
 }) {
+  const money = (n: number) => formatMoney(n, currency);
   const [focus, set] = useState<number | null>(null);
   const n = data.length,
     span = days / n;
@@ -64,7 +73,10 @@ function Trend({
         <div className="graph" onMouseLeave={() => set(null)}>
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="gridline" style={{ bottom: i * 25 + "%" }}>
-              <small>₹{compact((max * i) / 4)}</small>
+              <small>
+                {!currency || currency === "INR" ? "₹" : currency + " "}
+                {compact((max * i) / 4)}
+              </small>
             </div>
           ))}
           <svg viewBox="0 0 700 210" preserveAspectRatio="none" aria-hidden>
@@ -178,20 +190,24 @@ export function Performance({
   tasks,
   rows,
 }: Actions & {
-  s: State;
+  s: WorkspaceState;
   data: number[][];
   days: number;
   tasks: Row[];
   rows: Row[];
 }) {
+  const money = (n: number) => formatMoney(n, s.currency);
   const entries = rows
     .filter((r) => r.date! > day(-days))
     .sort((a, b) => b.date!.localeCompare(a.date!));
-  const spent = totals(rows.filter((r) => r.date! > day(-30)))[1];
+  const spent =
+    s.activeSpent ?? totals(rows.filter((r) => r.date! > day(-30)))[1];
   const ratio = s.budget ? (spent / s.budget) * 100 : 0;
   return (
     <div className="insights">
-      <Trend data={data} days={days} go={go} />
+      {!s.hideFinance && (
+        <Trend currency={s.currency} data={data} days={days} go={go} />
+      )}
       <section className="card priorities">
         <div className="between">
           <h3>
@@ -219,7 +235,7 @@ export function Performance({
             <small className={"flag " + t.priority}>{t.priority}</small>
           </button>
         ))}
-        {tasks.length > 0 && (
+        {!s.readOnly && tasks.length > 0 && (
           <button
             className="link newTask"
             onClick={() =>
@@ -241,76 +257,95 @@ export function Performance({
             <ListChecks />
             <strong>No upcoming tasks</strong>
             <button className="link" onClick={() => go("Tasks")}>
-              <Plus /> Plan your next task
+              {s.readOnly ? (
+                "View tasks"
+              ) : (
+                <>
+                  <Plus /> Plan your next task
+                </>
+              )}
             </button>
           </div>
         )}
       </section>
-      <section className="card ledger">
-        <div className="between">
-          <h3>Recent transactions</h3>
-          <button className="link" onClick={() => go("Finance")}>
-            View all <ArrowRight />
-          </button>
-        </div>
-        {entries.slice(0, 4).map((x) => (
-          <button key={x._id} onClick={() => edit(x)} className="entry">
-            {x.status === "Revenue" ? <ArrowDownLeft /> : <ArrowUpRight />}
-            <span>{x.title}</span>
-            <small>{shortDate(x.date!)}</small>
-            <strong className={x.status === "Revenue" ? "income" : ""}>
-              {x.status === "Revenue" ? "+" : "−"}
-              {money(x.amount!)}
-            </strong>
-          </button>
-        ))}
-        {entries.length === 0 && (
-          <div className="empty">
-            <ReceiptText />
-            No transactions yet
-          </div>
-        )}
-      </section>
-      <section className="card budget">
-        <div className="between">
-          <h3>Expense budget</h3>
-          <small>Last 30 days</small>
-        </div>
-        {s.budget ? (
-          <>
-            <div
-              className="ring"
-              style={{
-                background:
-                  "conic-gradient(" +
-                  (ratio > 100 ? "#df684a" : "#7442f5") +
-                  " " +
-                  Math.min(ratio, 100) +
-                  "%,#f0ecfc 0)",
-              }}
-            >
-              <b>
-                {ratio.toFixed(0)}%<small>used</small>
-              </b>
-            </div>
+      {!s.hideFinance && (
+        <>
+          <section className="card ledger">
             <div className="between">
-              <small>Spent</small>
-              <strong>{money(spent)}</strong>
+              <h3>Recent transactions</h3>
+              <button className="link" onClick={() => go("Finance")}>
+                View all <ArrowRight />
+              </button>
             </div>
+            {entries.slice(0, 4).map((x) => (
+              <button key={x._id} onClick={() => edit(x)} className="entry">
+                {x.status === "Revenue" ? <ArrowDownLeft /> : <ArrowUpRight />}
+                <span>{x.title}</span>
+                <small>{shortDate(x.date!)}</small>
+                <strong className={x.status === "Revenue" ? "income" : ""}>
+                  {x.status === "Revenue" ? "+" : "−"}
+                  {money(x.amount!)}
+                </strong>
+              </button>
+            ))}
+            {entries.length === 0 && (
+              <div className="empty">
+                <ReceiptText />
+                No transactions yet
+              </div>
+            )}
+          </section>
+          <section className="card budget">
             <div className="between">
-              <small>{spent > s.budget ? "Over budget" : "Remaining"}</small>
-              <strong>{money(Math.abs(s.budget - spent))}</strong>
+              <h3>Expense budget</h3>
+              <small>
+                {s.activeSpent === undefined
+                  ? "Last 30 days"
+                  : "Active budgets"}
+              </small>
             </div>
-          </>
-        ) : (
-          <div className="empty">
-            <small>Set a spending limit to monitor your budget.</small>
-            <button className="link" onClick={() => go("Settings")}>
-              Open settings <ArrowRight />
-            </button>
-          </div>
-        )}
-      </section>
+            {s.budget ? (
+              <>
+                <div
+                  className="ring"
+                  style={{
+                    background:
+                      "conic-gradient(" +
+                      (ratio > 100 ? "#df684a" : "#7442f5") +
+                      " " +
+                      Math.min(ratio, 100) +
+                      "%,#f0ecfc 0)",
+                  }}
+                >
+                  <b>
+                    {ratio.toFixed(0)}%<small>used</small>
+                  </b>
+                </div>
+                <div className="between">
+                  <small>Spent</small>
+                  <strong>{money(spent)}</strong>
+                </div>
+                <div className="between">
+                  <small>
+                    {spent > s.budget ? "Over budget" : "Remaining"}
+                  </small>
+                  <strong>{money(Math.abs(s.budget - spent))}</strong>
+                </div>
+              </>
+            ) : (
+              <div className="empty">
+                <small>Set a spending limit to monitor your budget.</small>
+                <button
+                  className="link"
+                  onClick={() => go(s.currency ? "Budgets" : "Settings")}
+                >
+                  {s.currency ? "Open budgets" : "Open settings"} <ArrowRight />
+                </button>
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

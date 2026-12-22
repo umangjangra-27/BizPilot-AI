@@ -4,11 +4,6 @@ import { BusinessMotion } from "./business-motion";
 import { Link } from "react-router-dom";
 import { Logo } from "./dashboard";
 import { Theme } from "./ui/common";
-import "./auth-motion.css";
-
-export type SignInProps = {
-  runSignIn: (authenticate: () => Promise<unknown>) => Promise<void>;
-};
 
 type Mode = "login" | "signup";
 

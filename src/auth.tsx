@@ -4,7 +4,8 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, MailCheck, LoaderCircle } from "lucide-react";
-import { AuthShell, FlightMark, type SignInProps } from "./auth-shell";
+import { AuthShell, FlightMark } from "./auth-shell";
+import { useSignIn } from "./sign-in";
 import { account, queries } from "./api/client";
 import { Button } from "./ui/button";
 export const authTitles: Record<string, string> = {
@@ -14,10 +15,8 @@ export const authTitles: Record<string, string> = {
   "reset-password": "Reset your password",
   "verify-email": "Verify your email",
 };
-export default function Auth({
-  mode,
-  runSignIn,
-}: SignInProps & { mode: string }) {
+export default function Auth({ mode }: { mode: string }) {
+  const { runSignIn } = useSignIn();
   const go = useNavigate(),
     signup = mode === "signup",
     login = mode === "login",

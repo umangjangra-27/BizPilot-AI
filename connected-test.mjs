@@ -412,11 +412,37 @@ try {
       await text("Invalid login credentials");
       assert.equal(await arrival.count(), 0);
       await fill("Password", "new-test-password");
+      // Reproduce a slow dashboard after the password has already been accepted.
+      let resumeDashboard;
+      const dashboardGate = new Promise((resolve) => {
+        resumeDashboard = resolve;
+      });
+      await p.route(
+        "**/api/v1/projects?*",
+        async (route) => {
+          await dashboardGate;
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      const projectsRequested = p.waitForRequest("**/api/v1/projects?*");
       await submitSignIn();
-      await text("Signed in", 3000);
+      try {
+        await projectsRequested;
+        await text("Opening your workspace…", 3000);
+        await p.waitForTimeout(1500);
+        assert.equal(await arrival.getAttribute("data-phase"), "opening");
+        assert.equal(await p.locator(".loading").count(), 0);
+        assert.equal(await arrival.locator(".lucide-check").count(), 0);
+      } finally {
+        resumeDashboard();
+      }
+      await text("Signed in");
       assert.equal(await arrival.getAttribute("data-phase"), "success");
       assert.equal(await arrival.locator(".lucide-check").count(), 1);
       await arrival.waitFor({ state: "detached", timeout: 3000 });
+      await text("Total Revenue");
+      step("Sign-in animation covered a delayed dashboard request");
       await p.emulateMedia({ reducedMotion: "reduce" });
       await click("Finance");
       await click("Analytics");

@@ -14,7 +14,8 @@ import { type Row, type WorkspaceState } from "./data";
 const Extras = React.lazy(() => import("./overview"));
 import { Loading } from "./ui/common";
 import { AIOrb } from "./orb";
-import { AuthShell as Shell, FlightMark, type SignInProps } from "./auth-shell";
+import { AuthShell as Shell, FlightMark } from "./auth-shell";
+import { useSignIn, OpeningScreen, WorkspaceReady } from "./sign-in";
 import {
   ArrowLeft,
   ArrowRight,
@@ -79,7 +80,8 @@ const pageName = (t: Tab) =>
       "Dashboard");
 const failure = (e: unknown) =>
   e instanceof Error ? e.message : "Request failed";
-export default function Connected({ runSignIn }: SignInProps) {
+export default function Connected() {
+  const { runSignIn } = useSignIn();
   const [session, setSession] = useState<Session>(),
     [user, setUser] = useState(""),
     [offline, setOffline] = useState(""),
@@ -176,7 +178,7 @@ export default function Connected({ runSignIn }: SignInProps) {
         </section>
       </Shell>
     );
-  if (!session) return <Loading />;
+  if (!session) return <OpeningScreen connecting />;
   if (user && recovering)
     return (
       <Shell>
@@ -231,6 +233,7 @@ export default function Connected({ runSignIn }: SignInProps) {
   const mode = forgot ? undefined : signup ? "signup" : "login";
   return (
     <Shell mode={mode}>
+      <WorkspaceReady failed />
       <form
         className="card"
         onSubmit={async (e) => {
@@ -437,11 +440,12 @@ function Directory({ api, user }: { api: API; user: string }) {
     <Shell>
       {error && (
         <p role="alert">
+          <WorkspaceReady failed />
           {error} <button onClick={load}>Retry</button>
         </p>
       )}
       {name === undefined ? (
-        !error && <Loading />
+        !error && <OpeningScreen />
       ) : (
         <form
           className="card"
@@ -469,6 +473,7 @@ function Directory({ api, user }: { api: API; user: string }) {
             }
           }}
         >
+          <WorkspaceReady />
           <h2>Set up your workspace</h2>
           {!name && (
             <label>
@@ -804,6 +809,7 @@ function Board({
     hideFinance: !admin,
     readOnly: !write,
   };
+  if (tab === "Overview" && !overview && !error) return <OpeningScreen />;
   return (
     <Workspace
       s={state}
@@ -826,6 +832,7 @@ function Board({
       >
         {finance && admin ? (
           <React.Suspense fallback={<Loading />}>
+            <WorkspaceReady />
             <FinancialWorkspace
               key={financeStart}
               space={space}
@@ -839,10 +846,12 @@ function Board({
           </React.Suspense>
         ) : plan ? (
           <React.Suspense fallback={<Loading />}>
+            <WorkspaceReady />
             <Planner api={api} space={space} protect={protectPlan} />
           </React.Suspense>
         ) : intel ? (
           <React.Suspense fallback={<Loading />}>
+            <WorkspaceReady />
             <Intelligence
               api={api}
               space={space}
@@ -882,6 +891,7 @@ function Board({
             )}
             {error && (
               <p role="alert">
+                <WorkspaceReady failed />
                 {error}
                 <button disabled={busy} onClick={() => run(load)}>
                   Reload
@@ -899,6 +909,7 @@ function Board({
                   changeCurrency={chooseCurrency}
                 />
                 <React.Suspense fallback={<Loading />}>
+                  <WorkspaceReady />
                   <Extras s={state} go={go} edit={openItem} />
                 </React.Suspense>
               </>

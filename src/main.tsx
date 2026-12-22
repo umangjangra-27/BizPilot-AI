@@ -1,4 +1,3 @@
-import type { SignInProps } from "./auth-shell";
 import { Workspace } from "./workspace";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,7 +9,8 @@ import "./premium.css";
 import "./work.css";
 import "./client.css";
 import "./professional.css";
-import { Check, X } from "lucide-react";
+import { SignInTransition, OpeningScreen, WorkspaceReady } from "./sign-in";
+import { X } from "lucide-react";
 import { label, slug, pages, sample, type State, type Row } from "./data";
 import { Dashboard } from "./dashboard";
 
@@ -108,12 +108,13 @@ function ProtectedRoute() {
     gcTime: 0,
     refetchOnWindowFocus: true,
   });
-  if (query.isPending) return <Loading />;
+  if (query.isPending) return <OpeningScreen />;
   if (query.error)
     return query.error instanceof ApiError && query.error.status === 401 ? (
       <Navigate to="/login" replace />
     ) : (
       <div className="loading">
+        <WorkspaceReady failed />
         Workspace unavailable{" "}
         <button onClick={() => query.refetch()}>Retry</button>
       </div>
@@ -316,7 +317,10 @@ function App({ initial }: { initial: State }) {
                 analytics={page === "Analytics"}
               />
               {page === "Dashboard" && (
-                <Overview s={s} go={go} edit={openItem} />
+                <>
+                  <Overview s={s} go={go} edit={openItem} />
+                  <WorkspaceReady />
+                </>
               )}
             </>
           ) : page === "AI Assistant" ? (
@@ -393,71 +397,7 @@ function Missing() {
     </div>
   );
 }
-// Keep the same plane on screen from submission through the dashboard reveal.
 function Router() {
-  const [phase, setPhase] = useState<"pending" | "success" | null>(null);
-  const { key } = useLocation();
-  useEffect(() => {
-    // A user may navigate away while authentication is in flight.
-    setPhase((current) => (current === "pending" ? null : current));
-  }, [key]);
-
-  const runSignIn: SignInProps["runSignIn"] = async (authenticate) => {
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (
-      motion.matches ||
-      localStorage.getItem("bizpilot.pauseBackground") === "1"
-    ) {
-      await authenticate();
-      return;
-    }
-    setPhase("pending");
-    try {
-      await authenticate();
-      setPhase((current) => (current === "pending" ? "success" : null));
-    } catch (error) {
-      setPhase(null);
-      throw error;
-    }
-  };
-  useEffect(() => {
-    if (!phase) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const dismiss = () => setPhase(null);
-    motion.addEventListener("change", dismiss);
-    // A slow request can continue with the form's existing busy indicator.
-    const timer = window.setTimeout(
-      dismiss,
-      phase === "pending" ? 12000 : 1150,
-    );
-    return () => {
-      window.clearTimeout(timer);
-      motion.removeEventListener("change", dismiss);
-    };
-  }, [phase]);
-  return (
-    <>
-      <div style={{ display: "contents" }} inert={phase !== null}>
-        <AppRoutes runSignIn={runSignIn} />
-      </div>
-      {phase && (
-        <div className="signin-arrival" data-phase={phase} role="status">
-          <div className="arrival-mark" aria-hidden="true">
-            <img src="/pilot.svg" alt="" width="56" height="56" />
-            {phase === "success" && (
-              <span>
-                <Check size={20} strokeWidth={3} />
-              </span>
-            )}
-          </div>
-          {phase === "pending" ? "Signing in…" : "Signed in"}
-        </div>
-      )}
-    </>
-  );
-}
-
-function AppRoutes({ runSignIn }: SignInProps) {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     if (!location.hash) window.scrollTo(0, 0);
@@ -468,8 +408,8 @@ function AppRoutes({ runSignIn }: SignInProps) {
       <Route
         path="/connected"
         element={
-          <Suspense fallback={<Loading />}>
-            <Connected runSignIn={runSignIn} />
+          <Suspense fallback={<OpeningScreen connecting />}>
+            <Connected />
           </Suspense>
         }
       />
@@ -485,8 +425,8 @@ function AppRoutes({ runSignIn }: SignInProps) {
           path={"/" + mode}
           element={
             import.meta.env.ACCOUNTS_AVAILABLE ? (
-              <Suspense fallback={<Loading />}>
-                <Auth key={mode + hash} mode={mode} runSignIn={runSignIn} />
+              <Suspense fallback={<OpeningScreen connecting />}>
+                <Auth key={mode + hash} mode={mode} />
               </Suspense>
             ) : (
               <Navigate
@@ -527,7 +467,9 @@ createRoot(document.getElementById("root")!).render(
     <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queries}>
         <BrowserRouter>
-          <Router />
+          <SignInTransition>
+            <Router />
+          </SignInTransition>
         </BrowserRouter>
       </QueryClientProvider>
     </MotionConfig>

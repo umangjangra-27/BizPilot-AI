@@ -220,81 +220,77 @@
   }
 }
 .signin-arrival {
-  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  background:
+    radial-gradient(circle at center, #8775ff21, transparent 55%), var(--bg);
+  color: var(--ink);
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  font-weight: 650;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .signin-arrival {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 24px;
-    background:
-      radial-gradient(circle at center, #8775ff21, transparent 55%), var(--bg);
-    color: var(--ink);
-    font-size: 22px;
-    letter-spacing: -0.03em;
-    font-weight: 650;
-  }
-  .signin-arrival[data-phase="success"] {
-    animation: arrival-fade 1.1s ease-out both;
-  }
-  .arrival-mark {
-    display: grid;
-    place-items: center;
-    width: 100px;
-    aspect-ratio: 1;
-    position: relative;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    box-shadow:
-      0 0 0 10px #8885ff12,
-      0 0 0 22px #8885ff0a,
-      0 15px 40px #4546b218;
-  }
-  .arrival-mark::before {
-    content: "";
-    position: absolute;
-    inset: -12px;
-    border: 3px solid transparent;
-    border-top-color: var(--accent);
-    border-right-color: #9883ff;
-    border-radius: 50%;
-    animation: arrival-orbit 1.1s linear infinite;
-    transition: opacity 0.25s;
-  }
-  [data-phase="success"] .arrival-mark::before {
-    opacity: 0;
-  }
-  .arrival-mark img {
-    animation: auth-flight 0.52s cubic-bezier(0.2, 0.72, 0.26, 1) both;
-  }
-  [data-phase="pending"] .arrival-mark {
-    animation: pilot-glide 2.4s ease-in-out infinite;
-  }
-  [data-phase="success"] .arrival-mark img {
-    animation:
-      auth-flight 0.52s cubic-bezier(0.2, 0.72, 0.26, 1) both,
-      arrival-takeoff 0.36s 0.73s ease-in forwards;
-  }
-  .arrival-mark span {
-    position: absolute;
-    bottom: 0;
-    right: 0;
-    display: grid;
-    place-items: center;
-    width: 34px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: #078263;
-    color: white;
-    border: 3px solid var(--surface);
-    animation: auth-spark 0.32s 0.32s ease-out both;
-  }
+.signin-arrival[data-phase="success"] {
+  animation: arrival-fade 1.1s ease-out both;
 }
+.arrival-mark {
+  display: grid;
+  place-items: center;
+  width: 100px;
+  aspect-ratio: 1;
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 10px #8885ff12,
+    0 0 0 22px #8885ff0a,
+    0 15px 40px #4546b218;
+}
+.arrival-mark::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  border: 3px solid transparent;
+  border-top-color: var(--accent);
+  border-right-color: #9883ff;
+  border-radius: 50%;
+  animation: arrival-orbit 1.1s linear infinite;
+  transition: opacity 0.25s;
+}
+[data-phase="success"] .arrival-mark::before {
+  opacity: 0;
+}
+.arrival-mark img {
+  animation: auth-flight 0.52s cubic-bezier(0.2, 0.72, 0.26, 1) both;
+}
+.signin-arrival:not([data-phase="success"]) .arrival-mark {
+  animation: pilot-glide 2.4s ease-in-out infinite;
+}
+[data-phase="success"] .arrival-mark img {
+  animation:
+    auth-flight 0.52s cubic-bezier(0.2, 0.72, 0.26, 1) both,
+    arrival-takeoff 0.36s 0.73s ease-in forwards;
+}
+.arrival-mark span {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #078263;
+  color: white;
+  border: 3px solid var(--surface);
+  animation: auth-spark 0.32s 0.32s ease-out both;
+}
+
 @keyframes arrival-orbit {
   to {
     transform: rotate(360deg);

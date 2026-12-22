@@ -26,7 +26,8 @@ try {
   });
   p.setDefaultTimeout(13000);
   let signupRedirect, signupChallenge;
-  await p.route("https://auth.example.invalid/**", (route) => {
+  let holdSignIn;
+  await p.route("https://auth.example.invalid/**", async (route) => {
     const headers = {
       "access-control-allow-origin": FRONTEND_ORIGIN,
       "access-control-allow-methods": "POST, GET, OPTIONS",
@@ -39,6 +40,7 @@ try {
     )
       return route.fulfill({ status: 204, headers });
     const url = new URL(route.request().url());
+    if (url.searchParams.get("grant_type") === "password") await holdSignIn;
     if (
       url.searchParams.get("grant_type") === "password" &&
       route.request().postDataJSON().password === "rejected-test-password"
@@ -375,15 +377,45 @@ try {
       await text("Password updated. Sign in with your new password.");
       await p.emulateMedia({ reducedMotion: "no-preference" });
       const arrival = p.locator(".signin-arrival");
+      const submitSignIn = async () => {
+        let release;
+        holdSignIn = new Promise((resolve) => {
+          release = resolve;
+        });
+        try {
+          await click("Sign in");
+          await text("Signing in…", 3000);
+          assert.equal(await arrival.getAttribute("data-phase"), "pending");
+          assert.equal(await arrival.locator(".lucide-check").count(), 0);
+          assert.equal(
+            await p
+              .locator("form.card")
+              .evaluate((form) => Boolean(form.closest("[inert]"))),
+            true,
+          );
+          assert.equal(
+            await arrival
+              .locator(".arrival-mark")
+              .evaluate(
+                (mark) => getComputedStyle(mark, "::before").animationName,
+              ),
+            "arrival-orbit",
+          );
+        } finally {
+          release();
+          holdSignIn = undefined;
+        }
+      };
       await fill("Email", "test@example.invalid");
       await fill("Password", "rejected-test-password");
-      await click("Sign in");
+      await submitSignIn();
       await text("Invalid login credentials");
       assert.equal(await arrival.count(), 0);
       await fill("Password", "new-test-password");
-      await click("Sign in");
-      await arrival.waitFor({ state: "visible", timeout: 3000 });
-      assert.equal(await arrival.innerText(), "Signed in");
+      await submitSignIn();
+      await text("Signed in", 3000);
+      assert.equal(await arrival.getAttribute("data-phase"), "success");
+      assert.equal(await arrival.locator(".lucide-check").count(), 1);
       await arrival.waitFor({ state: "detached", timeout: 3000 });
       await p.emulateMedia({ reducedMotion: "reduce" });
       await click("Finance");

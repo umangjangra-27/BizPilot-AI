@@ -14,7 +14,7 @@ import { type Row, type WorkspaceState } from "./data";
 const Extras = React.lazy(() => import("./overview"));
 import { Loading } from "./ui/common";
 import { AIOrb } from "./orb";
-import { AuthShell as Shell, FlightMark } from "./auth-shell";
+import { AuthShell as Shell, FlightMark, type SignInProps } from "./auth-shell";
 import {
   ArrowLeft,
   ArrowRight,
@@ -79,7 +79,7 @@ const pageName = (t: Tab) =>
       "Dashboard");
 const failure = (e: unknown) =>
   e instanceof Error ? e.message : "Request failed";
-export default function Connected({ onSignedIn }: { onSignedIn: () => void }) {
+export default function Connected({ runSignIn }: SignInProps) {
   const [session, setSession] = useState<Session>(),
     [user, setUser] = useState(""),
     [offline, setOffline] = useState(""),
@@ -255,15 +255,24 @@ export default function Connected({ onSignedIn }: { onSignedIn: () => void }) {
               );
               return;
             }
-            const result = signup
-              ? await session.client.auth.signUp({
-                  ...input,
-                  options: { emailRedirectTo: redirectTo },
-                })
-              : await session.client.auth.signInWithPassword(input);
+            if (!signup) {
+              await runSignIn(async () => {
+                const { data, error } =
+                  await session.client.auth.signInWithPassword(input);
+                if (error) throw error;
+                if (!data.session)
+                  throw new Error(
+                    "Sign-in did not complete. Please try again.",
+                  );
+              });
+              return;
+            }
+            const result = await session.client.auth.signUp({
+              ...input,
+              options: { emailRedirectTo: redirectTo },
+            });
             if (result.error) throw result.error;
-            if (!signup && result.data.session) onSignedIn();
-            if (signup && !result.data.session) {
+            if (!result.data.session) {
               window.history.replaceState(null, "", location.pathname);
               setSignup(false);
               setNotice(

@@ -6,6 +6,10 @@ import { Logo } from "./dashboard";
 import { Theme } from "./ui/common";
 import "./auth-motion.css";
 
+export type SignInProps = {
+  runSignIn: (authenticate: () => Promise<unknown>) => Promise<void>;
+};
+
 type Mode = "login" | "signup";
 
 export function AuthShell({

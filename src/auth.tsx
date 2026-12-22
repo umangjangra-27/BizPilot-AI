@@ -4,7 +4,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, MailCheck, LoaderCircle } from "lucide-react";
-import { AuthShell, FlightMark } from "./auth-shell";
+import { AuthShell, FlightMark, type SignInProps } from "./auth-shell";
 import { account, queries } from "./api/client";
 import { Button } from "./ui/button";
 export const authTitles: Record<string, string> = {
@@ -16,11 +16,8 @@ export const authTitles: Record<string, string> = {
 };
 export default function Auth({
   mode,
-  onSignedIn,
-}: {
-  mode: string;
-  onSignedIn: () => void;
-}) {
+  runSignIn,
+}: SignInProps & { mode: string }) {
   const go = useNavigate(),
     signup = mode === "signup",
     login = mode === "login",
@@ -73,12 +70,14 @@ export default function Auth({
         onSubmit={handleSubmit(async (data) => {
           fail("");
           try {
-            await account.authenticate(
-              verify && !token ? "send-verification" : mode,
-              { ...data, token },
-            );
+            const authenticate = () =>
+              account.authenticate(
+                verify && !token ? "send-verification" : mode,
+                { ...data, token },
+              );
+            if (login) await runSignIn(authenticate);
+            else await authenticate();
             if (signup || login) {
-              if (login) onSignedIn();
               queries.clear();
               go("/app/overview", { replace: true });
             } else {

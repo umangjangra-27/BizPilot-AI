@@ -1,3 +1,4 @@
+import type { SignInProps } from "./auth-shell";
 import { Workspace } from "./workspace";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -392,41 +393,71 @@ function Missing() {
     </div>
   );
 }
-// Keep the success cue mounted across navigation while the workspace loads.
+// Keep the same plane on screen from submission through the dashboard reveal.
 function Router() {
-  const [arrived, setArrived] = useState(false);
-  function onSignedIn() {
-    if (
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      localStorage.getItem("bizpilot.pauseBackground") === "1"
-    )
-      return;
-    setArrived(true);
-  }
+  const [phase, setPhase] = useState<"pending" | "success" | null>(null);
+  const { key } = useLocation();
   useEffect(() => {
-    if (!arrived) return;
-    const timer = window.setTimeout(() => setArrived(false), 1150);
-    return () => window.clearTimeout(timer);
-  }, [arrived]);
+    // A user may navigate away while authentication is in flight.
+    setPhase((current) => (current === "pending" ? null : current));
+  }, [key]);
+
+  const runSignIn: SignInProps["runSignIn"] = async (authenticate) => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (
+      motion.matches ||
+      localStorage.getItem("bizpilot.pauseBackground") === "1"
+    ) {
+      await authenticate();
+      return;
+    }
+    setPhase("pending");
+    try {
+      await authenticate();
+      setPhase((current) => (current === "pending" ? "success" : null));
+    } catch (error) {
+      setPhase(null);
+      throw error;
+    }
+  };
+  useEffect(() => {
+    if (!phase) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const dismiss = () => setPhase(null);
+    motion.addEventListener("change", dismiss);
+    // A slow request can continue with the form's existing busy indicator.
+    const timer = window.setTimeout(
+      dismiss,
+      phase === "pending" ? 12000 : 1150,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      motion.removeEventListener("change", dismiss);
+    };
+  }, [phase]);
   return (
     <>
-      <AppRoutes onSignedIn={onSignedIn} />
-      {arrived && (
-        <div className="signin-arrival" role="status">
+      <div style={{ display: "contents" }} inert={phase !== null}>
+        <AppRoutes runSignIn={runSignIn} />
+      </div>
+      {phase && (
+        <div className="signin-arrival" data-phase={phase} role="status">
           <div className="arrival-mark" aria-hidden="true">
             <img src="/pilot.svg" alt="" width="56" height="56" />
-            <span>
-              <Check size={20} strokeWidth={3} />
-            </span>
+            {phase === "success" && (
+              <span>
+                <Check size={20} strokeWidth={3} />
+              </span>
+            )}
           </div>
-          Signed in
+          {phase === "pending" ? "Signing in…" : "Signed in"}
         </div>
       )}
     </>
   );
 }
 
-function AppRoutes({ onSignedIn }: { onSignedIn: () => void }) {
+function AppRoutes({ runSignIn }: SignInProps) {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     if (!location.hash) window.scrollTo(0, 0);
@@ -438,7 +469,7 @@ function AppRoutes({ onSignedIn }: { onSignedIn: () => void }) {
         path="/connected"
         element={
           <Suspense fallback={<Loading />}>
-            <Connected onSignedIn={onSignedIn} />
+            <Connected runSignIn={runSignIn} />
           </Suspense>
         }
       />
@@ -455,7 +486,7 @@ function AppRoutes({ onSignedIn }: { onSignedIn: () => void }) {
           element={
             import.meta.env.ACCOUNTS_AVAILABLE ? (
               <Suspense fallback={<Loading />}>
-                <Auth key={mode + hash} mode={mode} onSignedIn={onSignedIn} />
+                <Auth key={mode + hash} mode={mode} runSignIn={runSignIn} />
               </Suspense>
             ) : (
               <Navigate

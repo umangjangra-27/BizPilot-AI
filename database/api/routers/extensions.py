@@ -10,6 +10,7 @@ from ..dependencies import Admin, Owner, Paging, Read
 from ..financial import Projection, Scenario
 from ..repository import collection, page
 from ..schemas import Named, Page, PlanStatus, Record, ServiceStatus, TaskOut
+from ..services import embedded
 from ..services.projections import forecast
 
 router = APIRouter()
@@ -19,7 +20,11 @@ router = APIRouter()
 def integrations(request: Request, c: Read) -> ServiceStatus:
     return ServiceStatus(
         storage=bool(os.getenv("SUPABASE_URL")),
-        assistant="local model" if os.getenv("LOCAL_CHAT_MODEL") else "workspace queries",
+        assistant="Qwen3 0.6B"
+        if os.getenv("LOCAL_CHAT_MODEL") == embedded.NAME
+        else "local model"
+        if os.getenv("LOCAL_CHAT_MODEL")
+        else "workspace queries",
         research="Crossref and web" if os.getenv("SEARXNG_URL") else "Crossref",
         redis=request.app.state.redis is not None,
     )

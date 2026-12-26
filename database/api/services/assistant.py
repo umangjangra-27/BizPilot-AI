@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from bizdb.models.operations import Project, Task
 
+from . import embedded, inference
 from .analytics import counts
 
 
@@ -18,6 +19,12 @@ def answer(c, message, transport):
     )
     prompt = message.lower()
     model = os.getenv("LOCAL_CHAT_MODEL")
+    if model == embedded.NAME:
+        return inference.generate(
+            "You are BizPilot, a business assistant. Give a concise practical answer. "
+            "Do not invent records. Workspace counts: " + summary,
+            message,
+        )
     if model:
         try:
             with httpx.Client(timeout=20, transport=transport) as client:

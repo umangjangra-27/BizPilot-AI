@@ -57,7 +57,7 @@ def test_connected(cluster, monkeypatch):
             "FASTAPI_ORIGIN": origin,
             "RESEARCH_PROVIDER": "crossref",
             "SEARXNG_URL": origin,
-            "LOCAL_CHAT_MODEL": "qwen2.5:3b",
+            "LOCAL_CHAT_MODEL": "embedded:qwen3" if os.getenv("EMBEDDED_QA") == "1" else "qwen2.5:3b",
             "FRONTEND_ORIGIN": web,
         }.items():
             monkeypatch.setenv(key, value)
@@ -136,6 +136,9 @@ def test_connected(cluster, monkeypatch):
                 ["node", "connected-test.mjs"], env=env, cwd=root.parent, timeout=950, check=True
             )
             with psycopg.connect(url) as c:
+                if os.getenv("EMBEDDED_QA") == "1":
+                    assert c.execute("SELECT count(*) FROM bizpilot.messages").fetchone()[0] == 4
+                    return
                 if os.getenv("FINANCE_QA") == "1":
                     assert (
                         c.execute(

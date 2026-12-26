@@ -8,6 +8,12 @@ BizPilot AI helps founders and small teams turn a business idea into a plan, bre
 
 *The screenshot uses sample data. Anyone can run the demo locally. The [hosted workspace](https://bizpilot-ai-workspace.orangedell65536.chatgpt.site) is private to its owner.*
 
+## Ask BizPilot AI
+
+Open the [connected assistant](https://bizpilot-ai-pearl.vercel.app/connected#assistant), sign in and choose **AI Assistant**. Ask a focused question such as "What should I ask potential customers before opening a bakery?" Follow up in the same thread or reopen it from the conversation list. Completed replies are saved in the signed-in workspace.
+
+The connected service can run a compact Qwen3 model on the server. It uses recent chat messages and project and task counts. Allow extra time for the first reply on a cold server. Review suggestions before using them. The public demo uses sample records. See the [inference setup and limits](database/API.md#connected-workspace-additions).
+
 ## Quick start
 
 Install **Node.js 24** with npm. If you downloaded the ZIP, extract it and open the folder containing `package.json` in VS Code. If you use Git, start by cloning the repository.

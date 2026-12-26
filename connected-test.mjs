@@ -93,7 +93,7 @@ try {
       (await readFile(await (await wait).path(), "utf8")).includes(expected),
     );
   };
-  try {
+  async function runFlows() {
     await p.goto(
       FRONTEND_ORIGIN + "/connected#error=access_denied&error_code=otp_expired",
     );
@@ -124,6 +124,48 @@ try {
     await fill("Workspace name", "QA Studio");
     await click("Create workspace");
     await text("Total Revenue");
+    if (process.env.EMBEDDED_QA === "1") {
+      await click("AI Assistant");
+      await p.getByText("BizPilot AI uses Qwen3", { exact: false }).waitFor();
+      const ask = async (question) => {
+        const answers = p.locator(".result .markdown");
+        const previous = await answers.count();
+        await fill("Message", question);
+        const response = p.waitForResponse(
+          (r) => r.url().endsWith("/assistant/stream"),
+          { timeout: 95000 },
+        );
+        await click("Send");
+        const reply = await response;
+        assert.equal(reply.status(), 200);
+        assert.match(reply.headers()["content-type"], /ndjson/);
+        await answers.nth(previous).waitFor({ timeout: 95000 });
+        const answer = await answers.nth(previous).innerText();
+        assert.ok(
+          answer.length > 8 &&
+            !answer.includes("<think>") &&
+            !answer.includes("General chat is offline"),
+        );
+        console.log("Embedded AI output", answer.slice(0, 200));
+      };
+      const question =
+        "Give two customer interview questions for a new bakery. Keep it brief.";
+      await ask(question);
+      await p.reload();
+      await click("Open conversation");
+      await p.locator(".result .markdown").first().waitFor();
+      await text(question);
+      await ask("Give one follow-up question for this business.");
+      await p.setViewportSize({ width: 390, height: 844 });
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      assert.deepEqual(errors, []);
+      step("Embedded model streamed, saved, reopened and continued");
+      return;
+    }
     assert.equal(await p.locator(".workspace .metric").count(), 3);
     assert.equal(await p.locator(".sample-tag").count(), 0);
     await text("Welcome, Test");
@@ -800,6 +842,9 @@ try {
       }
     }
     assert.deepEqual(errors, []);
+  }
+  try {
+    await runFlows();
   } catch (e) {
     console.log(
       "Screen",

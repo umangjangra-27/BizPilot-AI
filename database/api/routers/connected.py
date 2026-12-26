@@ -7,10 +7,11 @@ from typing import Literal
 from uuid import UUID
 
 import httpx
+from anyio import CancelScope
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
-from starlette.concurrency import run_in_threadpool
+from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
 from bizdb.access import workspace_session
 from bizdb.models.ai import Conversation, Document, DocumentAnalysisJob, Message
@@ -20,6 +21,7 @@ from ..dependencies import Context, Read, Throttle, Write, engine
 from ..intelligence import Filters
 from ..repository import create, get
 from ..schemas import Analysis, Body, ChatIn, Model, ReportIn, ResearchIn, ResearchOut, Title
+from ..services import embedded
 from ..services.analytics import counts
 from ..services.discovery import retrieve
 from ..services.documents import validate
@@ -126,7 +128,7 @@ def stream(c: Write, data: ChatIn, request: Request):
     transcript = c.s.scalars(
         select(Message)
         .where(Message.workspace_id == c.wid, Message.conversation_id == row.id)
-        .order_by(Message.updated_at.desc(), Message.id)
+        .order_by(Message.updated_at.desc(), Message.role, Message.id.desc())
         .limit(10)
     ).all()
     history = [
@@ -137,8 +139,10 @@ def stream(c: Write, data: ChatIn, request: Request):
     messages = [
         {
             "role": "system",
-            "content": "Be concise. Answer in under 90 words. Workspace counts "
-            + counts(c).model_dump_json(),
+            "content": "You are BizPilot, a helpful business assistant. Answer the question directly, "
+            "using the user's language. Be practical and specific in under 100 words. "
+            "Never claim actions, live search or facts about the business beyond the provided context. "
+            "Use these workspace counts only when relevant: " + counts(c).model_dump_json(),
         },
         *history,
         {"role": "user", "content": data.message},
@@ -165,37 +169,58 @@ def stream(c: Write, data: ChatIn, request: Request):
         try:
             body = ""
             finished = False
-            async with asyncio.timeout(85), httpx.AsyncClient(timeout=80, trust_env=False) as client:
-                async with client.stream(
-                    "POST",
-                    "http://127.0.0.1:11434/api/chat",
-                    json={
-                        "model": name,
-                        "messages": messages,
-                        "stream": True,
-                        "options": {"num_predict": 300, "temperature": 0.2},
-                    },
-                ) as r:
-                    r.raise_for_status()
-                    async for line in r.aiter_lines():
-                        if await request.is_disconnected():
-                            return
-                        packet = json.loads(line)
-                        delta = packet["message"]["content"]
-                        if delta:
+            if name == embedded.NAME:
+                pieces = embedded.stream(messages)
+                try:
+                    async with asyncio.timeout(85):
+                        async for delta in iterate_in_threadpool(pieces):
+                            if await request.is_disconnected():
+                                return
                             body += delta
                             if len(body) > 20000:
                                 raise ValueError()
                             yield event(delta=delta)
-                        if packet.get("done"):
-                            finished = packet.get("done_reason") != "length"
-                            break
+                    finished = True
+                finally:
+                    with CancelScope(shield=True):
+                        await run_in_threadpool(pieces.close)
+            else:
+                async with (
+                    asyncio.timeout(85),
+                    httpx.AsyncClient(timeout=80, trust_env=False) as client,
+                ):
+                    async with client.stream(
+                        "POST",
+                        "http://127.0.0.1:11434/api/chat",
+                        json={
+                            "model": name,
+                            "messages": messages,
+                            "stream": True,
+                            "options": {"num_predict": 300, "temperature": 0.2},
+                        },
+                    ) as r:
+                        r.raise_for_status()
+                        async for line in r.aiter_lines():
+                            if await request.is_disconnected():
+                                return
+                            packet = json.loads(line)
+                            delta = packet["message"]["content"]
+                            if delta:
+                                body += delta
+                                if len(body) > 20000:
+                                    raise ValueError()
+                                yield event(delta=delta)
+                            if packet.get("done"):
+                                finished = packet.get("done_reason") != "length"
+                                break
             if not finished or not body.strip():
                 raise ValueError()
             if await request.is_disconnected():
                 return
             await run_in_threadpool(persist, body)
             yield event(done=True)
+        except HTTPException as exc:
+            yield event(error=exc.detail)
         except Exception:
             yield event(
                 error="Response interrupted or conversation changed. Reopen the thread and retry."

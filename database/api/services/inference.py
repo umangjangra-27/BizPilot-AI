@@ -5,6 +5,8 @@ import os
 import httpx
 from fastapi import HTTPException
 
+from . import embedded
+
 
 def model():
     name = os.getenv("LOCAL_CHAT_MODEL")
@@ -20,6 +22,13 @@ def generate(system, content, *, schema=None, max_tokens=360):
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
         "options": {"num_predict": max_tokens, "temperature": 0.2},
     }
+    if payload["model"] == embedded.NAME:
+        body = "".join(
+            embedded.stream(payload["messages"], max_tokens=max_tokens, schema=schema)
+        ).strip()
+        if not body or len(body) > 50000:
+            raise HTTPException(502, "The model returned no usable draft. Please retry.")
+        return body
     if max_tokens > 360:
         payload["options"].update(temperature=0, num_thread=4)
     if schema is not None:

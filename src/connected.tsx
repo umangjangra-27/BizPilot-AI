@@ -13,6 +13,7 @@ import { allPages, loadOverview, dashboardRecords } from "./live-overview";
 import { type Row, type WorkspaceState } from "./data";
 const Extras = React.lazy(() => import("./overview"));
 import { Loading } from "./ui/common";
+const Markdown = React.lazy(() => import("react-markdown"));
 import { AIOrb } from "./orb";
 import { AuthShell as Shell, FlightMark } from "./auth-shell";
 import { useSignIn, OpeningScreen, WorkspaceReady } from "./sign-in";
@@ -565,7 +566,9 @@ function Board({
             ? "Research"
             : location.hash === "#competitors"
               ? "Competitors"
-              : "Overview",
+              : location.hash === "#assistant"
+                ? "Assistant"
+                : "Overview",
     ),
     [rows, set] = useState<RecordItem[]>([]),
     [overview, stats] = useState<Awaited<ReturnType<typeof loadOverview>>>(),
@@ -587,7 +590,7 @@ function Board({
     [messages, history] = useState<{ role: string; body: string }[]>([]),
     [partial, delta] = useState(""),
     [streaming, watch] = useState(false),
-    [local, mode] = useState(false),
+    [provider, mode] = useState(""),
     [editing, edit] = useState<RecordItem>(),
     [offset, page] = useState(0),
     [more, next] = useState(false);
@@ -646,8 +649,8 @@ function Board({
   }
   useEffect(() => {
     void call<{ assistant: string }>("/integrations")
-      .then((r) => mode(r.assistant === "local model"))
-      .catch(() => mode(false));
+      .then((r) => mode(r.assistant))
+      .catch(() => mode("workspace queries"));
     return () => controller.current?.abort();
   }, []);
   useEffect(() => {
@@ -683,9 +686,11 @@ function Board({
           ? "#planner"
           : t === "Finance"
             ? hash
-            : t === "Research" || t === "Competitors"
-              ? "#" + t.toLowerCase()
-              : ""),
+            : t === "Assistant"
+              ? "#assistant"
+              : t === "Research" || t === "Competitors"
+                ? "#" + t.toLowerCase()
+                : ""),
     );
     select(t);
     set([]);
@@ -718,6 +723,7 @@ function Board({
     let data: Record<string, unknown> = { title };
     if (tab === "Assistant") {
       const text = val("message");
+      if (!text) throw Error("Enter a question first.");
       let id = thread;
       if (!id) {
         id = (await create(path, { title: text.slice(0, 100) })).id;
@@ -766,6 +772,7 @@ function Board({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
+  const local = provider === "local model" || provider === "Qwen3 0.6B";
   const chat = tab === "Assistant",
     plan = tab === "Business plans",
     docs = tab === "Documents",
@@ -881,7 +888,10 @@ function Board({
             {busy && (
               <div role="status" className="flex">
                 {chat && <AIOrb state={partial ? "streaming" : "thinking"} />}{" "}
-                {partial || "Working…"}
+                {partial ||
+                  (streaming
+                    ? "Preparing your reply. The first answer can take a little longer."
+                    : "Working…")}
                 {streaming && (
                   <button onClick={() => controller.current?.abort()}>
                     Stop
@@ -917,14 +927,34 @@ function Board({
             {chat && (
               <>
                 <p>
-                  {local
-                    ? "Local AI · Recent messages and workspace counts are used."
-                    : "Workspace queries · Ask for projects or open tasks."}
+                  {!provider
+                    ? "Checking AI availability..."
+                    : provider === "Qwen3 0.6B"
+                      ? "BizPilot AI uses Qwen3 0.6B on the server. It sees recent messages and project and task counts. Check important details."
+                      : local
+                        ? "Local AI · Recent messages and workspace counts are used."
+                        : "Workspace queries · Ask for projects or open tasks."}
                 </p>
                 {messages.map((m, i) => (
                   <div className="card result" key={i}>
                     <strong>{m.role === "user" ? "You" : "Assistant"}</strong>
-                    <p>{m.body}</p>
+                    {m.role === "assistant" ? (
+                      <React.Suspense fallback={<p>{m.body}</p>}>
+                        <div className="markdown">
+                          <Markdown
+                            skipHtml
+                            components={{
+                              img: () => null,
+                              a: ({ children }) => <>{children}</>,
+                            }}
+                          >
+                            {m.body}
+                          </Markdown>
+                        </div>
+                      </React.Suspense>
+                    ) : (
+                      <p>{m.body}</p>
+                    )}
                   </div>
                 ))}
               </>
@@ -948,7 +978,17 @@ function Board({
                   {chat ? (
                     <label>
                       Message
-                      <textarea name="message" required maxLength={4000} />
+                      <textarea
+                        name="message"
+                        placeholder={
+                          local
+                            ? "Ask for a launch plan, customer interview questions or a new business idea"
+                            : "Ask about your projects and tasks"
+                        }
+                        readOnly={busy}
+                        required
+                        maxLength={4000}
+                      />
                     </label>
                   ) : docs ? (
                     <label>
@@ -1006,7 +1046,10 @@ function Board({
                     </label>
                   )}
                   <div className="flex">
-                    <button className="primary" disabled={busy}>
+                    <button
+                      className="primary"
+                      disabled={busy || (chat && !provider)}
+                    >
                       {chat
                         ? "Send"
                         : editing
@@ -1114,7 +1157,7 @@ function Board({
                             })
                           }
                         >
-                          {local ? "Summarize locally" : "Analyse text"}
+                          {local ? "Summarize with AI" : "Analyse text"}
                         </button>
                       )}
                       <button

@@ -240,11 +240,16 @@ export default function Chat({
                 : stage === "streaming"
                   ? "Writing…"
                   : !s.ai
-                    ? "Gemini is unavailable in this workspace."
+                    ? "AI chat requires a connected workspace."
                     : stage === "success"
                       ? "Saved to workspace"
                       : "Gemini can use recent tasks, projects and finance records.")}
           </small>
+          {!s.ai && import.meta.env.CONNECTED_AVAILABLE && (
+            <a className="link" href="/connected#assistant">
+              Open workspace AI
+            </a>
+          )}
           {failed && (
             <button className="link" onClick={() => submit(failed)}>
               Retry

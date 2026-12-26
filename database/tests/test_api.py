@@ -190,6 +190,51 @@ def test_content(api):
         assert "Local evidence" in call(method, path + "/" + rid + "/export")
 
 
+def test_embedded_stream(api, monkeypatch):
+    import json
+
+    from api.services import embedded
+
+    call = api[0]
+    monkeypatch.setenv("LOCAL_CHAT_MODEL", embedded.NAME)
+    root = "/assistant/conversations"
+    cid = call("POST", root, 201, {"title": "A new shop"}, as_user="member")["id"]
+    prompt = {"message": "I plan to open a small shop.", "conversation_id": cid}
+    calls = []
+
+    def generate(messages):
+        calls.append(messages)
+        yield "Who are "
+        yield "your customers?"
+
+    monkeypatch.setattr(embedded, "stream", generate)
+    assert call("GET", "/integrations")["assistant"] == "Qwen3 0.6B"
+    call("POST", "/assistant/stream", 404, prompt, as_user="owner")
+    call("POST", "/assistant/stream", 403, prompt, as_user="viewer")
+    assert not calls
+    for message in (prompt["message"], "Students. How can I reach them?"):
+        text = call("POST", "/assistant/stream", 200, {**prompt, "message": message}, as_user="member")
+        assert [json.loads(line) for line in text.splitlines()] == [
+            {"delta": "Who are "},
+            {"delta": "your customers?"},
+            {"done": True},
+        ]
+    assert [turn["role"] for turn in calls[1]] == ["system", "user", "assistant", "user"]
+    assert calls[1][1]["content"] == prompt["message"]
+    assert calls[1][2]["content"] == "Who are your customers?"
+
+    def interrupted(messages):
+        yield "incomplete"
+        raise RuntimeError("private details")
+
+    monkeypatch.setattr(embedded, "stream", interrupted)
+    failed = call("POST", "/assistant/stream", 200, prompt, as_user="member")
+    assert "error" in failed and "private details" not in failed
+    history = call("GET", root + "/" + cid, as_user="member")["messages"]["items"]
+    assert [m["role"] for m in history] == ["user", "assistant", "user", "assistant"]
+    call("DELETE", root + "/" + cid, 204, as_user="member")
+
+
 def test_chat(api):
     call = api[0]
     root = "/assistant/conversations"

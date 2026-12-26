@@ -29,3 +29,6 @@ __pycache__/
 .vercel/
 .DS_Store
 Thumbs.db
+
+database/llama_cpp/
+*.gguf

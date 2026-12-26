@@ -32,7 +32,7 @@ def detail(id: UUID, c: Read, p: Paging) -> Thread:
     query = (
         select(Message)
         .where(Message.workspace_id == c.wid, Message.conversation_id == id)
-        .order_by(Message.updated_at, Message.id)
+        .order_by(Message.updated_at, Message.role.desc(), Message.id)
     )
     return Thread(**ProjectOut.model_validate(row).model_dump(), messages=page(c.s, query, p))
 

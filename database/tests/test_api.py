@@ -13,7 +13,9 @@ BASE = "/api/v1"
 
 @pytest.fixture(scope="module")
 def api(db):
-    identities = {name: str(uuid4()) for name in ("owner", "viewer", "outsider", "member", "admin")}
+    identities = {
+        name: str(uuid4()) for name in ("owner", "viewer", "outsider", "member", "admin", "coach")
+    }
     if db[1]:
         with psycopg.connect(db[0]) as conn:
             for uid in identities.values():
@@ -312,3 +314,65 @@ def test_db_failure(api, monkeypatch):
 
     monkeypatch.setattr(api[4].app.state.engine, "connect", fail)
     api[0]("GET", "/auth/me", 503)
+
+
+def test_assistant_focus(api, monkeypatch):
+    import json
+
+    from api.services import embedded
+
+    request = api[0]
+    # The rate-limit test deliberately consumes the admin's full window.
+    space = request("POST", "/workspaces", 201, {"name": "Coaching"}, as_user="coach")["id"]
+
+    def call(*args, **kwargs):
+        kwargs.setdefault("wid", space)
+        return request(*args, as_user="coach", **kwargs)
+
+    monkeypatch.setenv("LOCAL_CHAT_MODEL", embedded.NAME)
+    calls = []
+
+    def generate(messages):
+        calls.append(messages)
+        yield "Review the packaging."
+
+    monkeypatch.setattr(embedded, "stream", generate)
+    other = call("POST", "/workspaces", 201, {"name": "Elsewhere"})["id"]
+    outside = call("POST", "/projects", 201, {"title": "Private"}, wid=other)["id"]
+    pid = call("POST", "/projects", 201, {"title": "Bread delivery"})["id"]
+    task_id = call("POST", "/tasks", 201, {"project_id": pid, "title": "Check bags", "priority": 5})[
+        "id"
+    ]
+    call("POST", "/tasks", 201, {"project_id": pid, "title": "Done item", "status": "done"})
+    for i in range(6):
+        call("POST", "/tasks", 201, {"project_id": pid, "title": f"Other {i}"})
+    assert call("GET", "/decision-advisor/priorities")["items"][0]["id"] == task_id
+    root = "/assistant/conversations"
+    cid = call("POST", root, 201, {"title": "Priorities"})["id"]
+    prompt = {"message": "What should I do next?", "conversation_id": cid}
+
+    def send(route, status, **focus):
+        return call("POST", "/assistant/" + route, status, {**prompt, "focus": focus})
+
+    send("chat", 404, kind="project", id=outside)
+    send("stream", 404, kind="project", id=outside)
+    send("stream", 422, kind="task", id=task_id, title="Spoof")
+    assert not calls
+    send("chat", 201, kind="task", id=task_id)
+    assert "Check bags" not in calls[0][0]["content"]
+    data = json.loads(calls[0][-1]["content"])
+    assert data["records"] == {
+        "project": "Bread delivery",
+        "selected_task": [{"title": "Check bags", "priority": 5, "status": "todo", "due": None}],
+    }
+    assert len(calls[0]) == 2
+    send("stream", 200, kind="project", id=pid)
+    data = json.loads(calls[1][-1]["content"])
+    tasks = data["records"]["top_open_tasks"]
+    assert len(tasks) == 5 and tasks[0]["title"] == "Check bags"
+    assert all(t["status"] != "done" for t in tasks)
+    assert calls[1][1]["content"] == prompt["message"]
+    call("DELETE", "/projects/" + pid, 204)
+    send("stream", 404, kind="task", id=task_id)
+    assert len(calls) == 2
+    assert len(call("GET", root + "/" + cid)["messages"]["items"]) == 4

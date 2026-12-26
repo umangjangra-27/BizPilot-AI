@@ -245,8 +245,14 @@ class ResearchOut(ReportOut):
     session_id: UUID
 
 
+class ChatFocus(Model):
+    kind: Literal["project", "task"]
+    id: UUID
+
+
 class ChatIn(Model):
     conversation_id: UUID
+    focus: ChatFocus | None = None
     message: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
 
 

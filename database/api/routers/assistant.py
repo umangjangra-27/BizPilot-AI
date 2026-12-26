@@ -46,7 +46,7 @@ def archive(id: UUID, c: Write):
 @router.post("/chat", status_code=201, dependencies=[Throttle])
 def reply(data: ChatIn, c: Write, request: Request) -> ChatOut:
     chat = get(c, Chat, data.conversation_id, active, lock=True)
+    result = answer(c, data, request.app.state.transport)
     create(c, Message, conversation_id=chat.id, role="user", body=data.message)
-    result = answer(c, data.message, request.app.state.transport)
     chat.updated_at = datetime.now(UTC)
     return create(c, Message, conversation_id=chat.id, role="assistant", body=result)

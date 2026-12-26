@@ -65,6 +65,6 @@ def priorities(c: Read, p: Paging) -> Page[TaskOut]:
             Task.status != "done",
             Task.project.has(Project.archived_at.is_(None)),
         )
-        .order_by(Task.priority, Task.due_at.nullslast(), Task.id)
+        .order_by(Task.priority.desc(), Task.due_at.nullslast(), Task.id)
     )
     return page(c.s, q, p)

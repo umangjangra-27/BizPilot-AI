@@ -10,7 +10,6 @@ import httpx
 from anyio import CancelScope
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
 from bizdb.access import workspace_session
@@ -22,7 +21,7 @@ from ..intelligence import Filters
 from ..repository import create, get
 from ..schemas import Analysis, Body, ChatIn, Model, ReportIn, ResearchIn, ResearchOut, Title
 from ..services import embedded
-from ..services.analytics import counts
+from ..services.assistant import chat_messages
 from ..services.discovery import retrieve
 from ..services.documents import validate
 from ..services.inference import generate, model
@@ -125,28 +124,7 @@ def stream(c: Write, data: ChatIn, request: Request):
     name = model()
     row = get(c, Conversation, data.conversation_id, Conversation.archived_at.is_(None))
     previous = row.updated_at
-    transcript = c.s.scalars(
-        select(Message)
-        .where(Message.workspace_id == c.wid, Message.conversation_id == row.id)
-        .order_by(Message.updated_at.desc(), Message.role, Message.id.desc())
-        .limit(10)
-    ).all()
-    history = [
-        {"role": m.role, "content": m.body[:1500]}
-        for m in reversed(transcript)
-        if m.role in {"user", "assistant"}
-    ]
-    messages = [
-        {
-            "role": "system",
-            "content": "You are BizPilot, a helpful business assistant. Answer the question directly, "
-            "using the user's language. Be practical and specific in under 100 words. "
-            "Never claim actions, live search or facts about the business beyond the provided context. "
-            "Use these workspace counts only when relevant: " + counts(c).model_dump_json(),
-        },
-        *history,
-        {"role": "user", "content": data.message},
-    ]
+    messages = chat_messages(c, data)
     db = engine(request)
 
     def persist(body):

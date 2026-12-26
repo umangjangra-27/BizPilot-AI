@@ -128,3 +128,18 @@ Example access denial (403)
 - Analysis counts words, lines and characters. Pass ?background=true to receive 202 and poll the analysis route. The job runs after commit in the web process with a fresh membership check, without putting tokens or file contents in Redis. Completed jobs are reused. After a process interruption resubmit pending jobs older than five minutes. This is not a durable distributed worker queue.
 - Run `python -m pytest -q` from database with PG_TEST_BIN set as described in the database guide. Run `node --test api-client-test.mjs` from the project root on Node 24. The API suite uses real PostgreSQL and simulated Auth and Storage HTTP calls. Verify real sign-in, logout, private file access, configured Redis and any local model in staging before production rollout.
 
+### Ask about a project or task
+
+Both `POST /api/v1/assistant/chat` and `POST /api/v1/assistant/stream` accept an optional `focus` object. Use an existing conversation belonging to the signed-in user, a bearer token, the active X-Workspace-ID and a fresh Idempotency-Key.
+
+```json
+{
+  "conversation_id": "ed9335d6-988a-4a3e-b2ce-56c7a94b0a3c",
+  "message": "What should I do first, and what might block me?",
+  "focus": { "kind": "project", "id": "f69eac3b-94ed-4506-92a9-db88343a4641" }
+}
+```
+
+Use your own IDs. For `project`, the server includes the project title and up to five open tasks ordered by priority and due date. For `task`, it includes only the selected task and parent title. Task context consists of title, priority, due timestamp and status. Client-supplied context text is rejected. Archived or inaccessible records return 404. Viewers cannot post. Without a model, a focused request returns 503.
+
+The record selection applies to a single request. A follow-up can supply the same focus to reload current details. Only the question and complete answer are saved. An answer may repeat details from the selected records. No tool here modifies a project or a task.

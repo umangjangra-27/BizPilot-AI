@@ -20968,12 +20968,46 @@
         ],
         "title": "Catalog"
       },
+      "ChatFocus": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "project",
+              "task"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ChatFocus"
+      },
       "ChatIn": {
         "properties": {
           "conversation_id": {
             "type": "string",
             "format": "uuid",
             "title": "Conversation Id"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatFocus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "message": {
             "type": "string",

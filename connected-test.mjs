@@ -147,15 +147,25 @@ try {
             !answer.includes("General chat is offline"),
         );
         console.log("Embedded AI output", answer.slice(0, 200));
+        return answer;
       };
       const question =
         "Give two customer interview questions for a new bakery. Keep it brief.";
-      await ask(question);
+      const firstAnswer = await ask(question);
       await p.reload();
       await click("Open conversation");
-      await p.locator(".result .markdown").first().waitFor();
+      const reopened = p.locator(".result .markdown").first();
+      await reopened.waitFor();
+      assert.equal(await reopened.innerText(), firstAnswer);
       await text(question);
       await ask("Give one follow-up question for this business.");
+      if (process.env.BIZPILOT_QA_SCREENSHOT === "1") {
+        await p.screenshot({
+          path: "database/.local/assistant-qa.png",
+          animations: "disabled",
+          fullPage: true,
+        });
+      }
       await p.setViewportSize({ width: 390, height: 844 });
       assert.ok(
         await p.evaluate(

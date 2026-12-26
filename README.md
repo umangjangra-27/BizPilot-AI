@@ -2,6 +2,10 @@
 
 BizPilot AI helps founders and small teams turn a business idea into a plan, break the plan into tasks, and track what the work costs. The dashboard brings together revenue, expenses, deadlines, and budget usage. You can use the core planning and finance tools without an AI service.
 
+[**Try the live demo**](https://bizpilot-ai-pearl.vercel.app/demo/overview) | [**Connected workspace**](https://bizpilot-ai-pearl.vercel.app/connected#assistant) | [**Codex Evidence Pack**](CODEX_EVIDENCE.md) | [**Download PDF**](https://raw.githubusercontent.com/umangjangra-27/BizPilot-AI/main/output/pdf/BizPilot-Codex-Evidence.pdf)
+
+**Review the submission** in two minutes with the [guided walkthrough](CODEX_EVIDENCE.md#two-minutes-to-review). The public demo uses resettable sample records. Sign in to the connected workspace to persist changes and use the hosted assistant. See [AGENTS.md](AGENTS.md) for contributor instructions and [commit history](https://github.com/umangjangra-27/BizPilot-AI/commits/main/) for the development stages.
+
 [Quick start](#quick-start) · [Features](#features) · [Architecture](#architecture) · [Testing](#testing) · [API reference](database/API.md) · [Deployment](#deployment)
 
 ![BizPilot AI demo dashboard showing revenue, expenses, net cash flow, a 30-day chart and upcoming tasks for the sample business Acme Studio](docs/dashboard.png)
@@ -97,10 +101,10 @@ In the connected workspace, owners and admins can [manage transactions](http://1
 
 ### AI and research
 
-- The main app includes a server-side Gemini integration. A request can include the business name, prompt, conversation history, selected files and up to 100 recent project, task and finance records. Review what you share and check generated text before using it.
+- The separate Express application includes a server-side Gemini integration. A request can include the business name, prompt, conversation history, selected files and up to 100 recent project, task and finance records. Review what you share and check generated text before using it.
 - [Smart Research](http://127.0.0.1:3000/connected#research) saves multi-query searches, publication links, source excerpts, notes and follow-ups. Search Crossref publications or connect a SearXNG web index. Local AI selects cited passages for the executive summary and flags possible opportunities and risks. Check each passage against the original source.
 - [Competitor Intelligence](http://127.0.0.1:3000/connected#competitors) compares two to six companies, links prices to evidence and saves dated SWOT snapshots after manual searches. The [setup and verification guide](database/INTELLIGENCE.md) explains provider choices, workspace permissions, exports and limitations.
-- The connected workspace also supports local Ollama inference for chat, business plan drafts and document summaries. It accepts UTF-8 TXT and CSV documents up to 5 MB.
+- The connected workspace uses embedded Qwen on Vercel and supports local Ollama inference for chat, business plan drafts and document summaries. It accepts UTF-8 TXT and CSV documents up to 5 MB.
 - The private hosted edition has AI generation, shared teams, outbound email and payments disabled. It starts with an empty personal workspace.
 
 ## Configuration

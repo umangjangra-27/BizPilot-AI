@@ -125,9 +125,26 @@ try {
     await click("Create workspace");
     await text("Total Revenue");
     if (process.env.EMBEDDED_QA === "1") {
-      await click("AI Assistant");
+      const question =
+        "Give two customer interview questions for a new bakery. Keep it brief.";
+      await click("Log out");
+      await text("Sign in to BizPilot AI");
+      await p.goto(FRONTEND_ORIGIN + "/demo/overview");
+      await click("Ask AI");
+      await fill("Message", question);
+      await click("Continue with this question");
+      await text("Sign in to BizPilot AI");
+      assert.equal(p.url(), FRONTEND_ORIGIN + "/connected#assistant");
+      await fill("Email", "test@example.invalid");
+      await fill("Password", "sample-password");
+      await click("Sign in");
       await p.getByText("BizPilot AI uses Qwen3", { exact: false }).waitFor();
-      const ask = async (question) => {
+      assert.equal(
+        await p.getByLabel("Message", { exact: true }).inputValue(),
+        question,
+      );
+      assert.equal(await p.locator(".result .markdown").count(), 0);
+      const ask = async (question, focus) => {
         const answers = p.locator(".result .markdown");
         const previous = await answers.count();
         await fill("Message", question);
@@ -138,6 +155,10 @@ try {
         await click("Send");
         const reply = await response;
         assert.equal(reply.status(), 200);
+        const sent = reply.request().postDataJSON();
+        assert.equal(sent.focus?.kind, focus);
+        if (focus)
+          assert.deepEqual(Object.keys(sent.focus).sort(), ["id", "kind"]);
         assert.match(reply.headers()["content-type"], /ndjson/);
         await answers.nth(previous).waitFor({ timeout: 95000 });
         const answer = await answers.nth(previous).innerText();
@@ -149,8 +170,6 @@ try {
         console.log("Embedded AI output", answer.slice(0, 200));
         return answer;
       };
-      const question =
-        "Give two customer interview questions for a new bakery. Keep it brief.";
       const firstAnswer = await ask(question);
       await p.reload();
       await click("Open conversation");
@@ -166,6 +185,26 @@ try {
           fullPage: true,
         });
       }
+      await click("Projects");
+      await fill("Title", "Bakery delivery");
+      await click("Save");
+      await text("Bakery delivery");
+      await click("Tasks");
+      await fill("Title", "Test bread packaging");
+      await click("Save");
+      await text("Test bread packaging");
+      await click("Ask AI about task");
+      const input = p.getByLabel("Message", { exact: true });
+      await text("Remove context");
+      assert.match(await input.inputValue(), /checklist/);
+      await ask("What should I check for this task? Give one step.", "task");
+      await click("Projects");
+      await click("Ask AI about project");
+      await text("Remove context");
+      assert.match(await input.inputValue(), /project/);
+      await ask("Which task should I start? Give one reason.", "project");
+      await click("Remove context");
+      assert.equal(await p.locator(".ai-focus").count(), 0);
       await p.setViewportSize({ width: 390, height: 844 });
       assert.ok(
         await p.evaluate(

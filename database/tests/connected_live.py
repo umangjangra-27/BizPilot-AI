@@ -137,7 +137,7 @@ def test_connected(cluster, monkeypatch):
             )
             with psycopg.connect(url) as c:
                 if os.getenv("EMBEDDED_QA") == "1":
-                    assert c.execute("SELECT count(*) FROM bizpilot.messages").fetchone()[0] == 4
+                    assert c.execute("SELECT count(*) FROM bizpilot.messages").fetchone()[0] == 8
                     return
                 if os.getenv("FINANCE_QA") == "1":
                     assert (

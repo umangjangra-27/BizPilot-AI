@@ -1,3 +1,4 @@
+import { AssistantDraft } from "./assistant-draft";
 import React, { useEffect, useRef, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -83,6 +84,7 @@ const failure = (e: unknown) =>
   e instanceof Error ? e.message : "Request failed";
 export default function Connected() {
   const { runSignIn } = useSignIn();
+  const { draft } = React.useContext(AssistantDraft);
   const [session, setSession] = useState<Session>(),
     [user, setUser] = useState(""),
     [offline, setOffline] = useState(""),
@@ -302,7 +304,9 @@ export default function Connected() {
             ? "Enter the email address you used to sign up."
             : signup
               ? "Create a private workspace to save your projects, plans and financial records."
-              : "Access your saved workspaces with your email and password."}
+              : draft
+                ? "Sign in to review your AI question. It will stay unsent until you choose Send."
+                : "Access your saved workspaces with your email and password."}
         </p>
         {mode && <FlightMark key={mode} />}
         <label>
@@ -554,21 +558,37 @@ function Board({
   switchSpace: (id: string) => void;
   errorMessage: string;
 }) {
+  const { draft, setDraft } = React.useContext(AssistantDraft);
+  const [question, setQuestion] = useState(draft);
+  const [focus, setFocus] = useState<{
+    kind: "project" | "task";
+    id: string;
+    title: string;
+  }>();
+  useEffect(() => {
+    if (draft) setDraft("");
+  }, [draft, setDraft]);
+  function resetQuestion() {
+    setQuestion("");
+    setFocus(undefined);
+  }
   const [tab, select] = useState<Tab>(
-      ["owner", "admin"].includes(space.role) &&
-        ["#finance", "#forecasting", "#analytics", "#budgets"].includes(
-          location.hash,
-        )
-        ? "Finance"
-        : location.hash.startsWith("#planner")
-          ? "Business plans"
-          : location.hash === "#research"
-            ? "Research"
-            : location.hash === "#competitors"
-              ? "Competitors"
-              : location.hash === "#assistant"
-                ? "Assistant"
-                : "Overview",
+      draft
+        ? "Assistant"
+        : ["owner", "admin"].includes(space.role) &&
+            ["#finance", "#forecasting", "#analytics", "#budgets"].includes(
+              location.hash,
+            )
+          ? "Finance"
+          : location.hash.startsWith("#planner")
+            ? "Business plans"
+            : location.hash === "#research"
+              ? "Research"
+              : location.hash === "#competitors"
+                ? "Competitors"
+                : location.hash === "#assistant"
+                  ? "Assistant"
+                  : "Overview",
     ),
     [rows, set] = useState<RecordItem[]>([]),
     [overview, stats] = useState<Awaited<ReturnType<typeof loadOverview>>>(),
@@ -692,6 +712,7 @@ function Board({
                 ? "#" + t.toLowerCase()
                 : ""),
     );
+    resetQuestion();
     select(t);
     set([]);
     page(index && index > 0 ? Math.floor(index / 25) * 25 : 0);
@@ -730,7 +751,11 @@ function Board({
         open(id);
         await load();
       }
-      const body = { conversation_id: id, message: text };
+      const body = {
+        conversation_id: id,
+        message: text,
+        ...(focus && { focus: { kind: focus.kind, id: focus.id } }),
+      };
       if (local) {
         controller.current = new AbortController();
         watch(true);
@@ -741,6 +766,7 @@ function Board({
         });
       } else await call("/assistant/chat", { body });
       await read(id);
+      setQuestion("");
       form.reset();
       return;
     }
@@ -868,6 +894,9 @@ function Board({
           </React.Suspense>
         ) : (
           <>
+            {tab !== "Overview" && !error && !busy && (!chat || provider) && (
+              <WorkspaceReady />
+            )}
             {tab !== "Overview" && (
               <div className="between">
                 <h2>{tab}</h2>
@@ -875,6 +904,7 @@ function Board({
                   <button
                     disabled={busy}
                     onClick={() => {
+                      resetQuestion();
                       open("");
                       history([]);
                     }}
@@ -930,7 +960,7 @@ function Board({
                   {!provider
                     ? "Checking AI availability..."
                     : provider === "Qwen3 0.6B"
-                      ? "BizPilot AI uses Qwen3 0.6B on the server. It sees recent messages and project and task counts. Check important details."
+                      ? "BizPilot AI uses Qwen3 0.6B on the server. It sees recent messages and workspace counts. Choose Ask AI in Projects or Tasks to include specific records. Replies are suggestions only. The assistant cannot update your records."
                       : local
                         ? "Local AI · Recent messages and workspace counts are used."
                         : "Workspace queries · Ask for projects or open tasks."}
@@ -976,20 +1006,69 @@ function Board({
                   }}
                 >
                   {chat ? (
-                    <label>
-                      Message
-                      <textarea
-                        name="message"
-                        placeholder={
-                          local
-                            ? "Ask for a launch plan, customer interview questions or a new business idea"
-                            : "Ask about your projects and tasks"
-                        }
-                        readOnly={busy}
-                        required
-                        maxLength={4000}
-                      />
-                    </label>
+                    <>
+                      {focus && (
+                        <div className="ai-focus">
+                          <div>
+                            <strong>
+                              {focus.kind === "project" ? "Project" : "Task"}{" "}
+                              &middot; {focus.title}
+                            </strong>
+                            <p>
+                              {focus.kind === "project"
+                                ? "Uses the project name and up to five open tasks, with high priority first."
+                                : "Uses the project and task names, priority, status and due date."}{" "}
+                              Included with each message until removed. Replies
+                              may mention these details.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            className="soft"
+                            disabled={busy}
+                            onClick={() => setFocus(undefined)}
+                          >
+                            Remove context
+                          </button>
+                        </div>
+                      )}
+                      {local && !focus && !thread && !question && (
+                        <div className="flex">
+                          {[
+                            "Plan my first product launch",
+                            "How can I test customer demand?",
+                            "Draft a sales email",
+                          ].map((text) => (
+                            <button
+                              className="soft"
+                              type="button"
+                              disabled={busy}
+                              key={text}
+                              onClick={() => setQuestion(text)}
+                            >
+                              {text}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <label>
+                        Message
+                        <textarea
+                          name="message"
+                          aria-label="Message"
+                          value={question}
+                          onChange={(event) => setQuestion(event.target.value)}
+                          placeholder={
+                            local
+                              ? "Ask for a launch plan, customer interview questions or a new business idea"
+                              : "Ask about your projects and tasks"
+                          }
+                          readOnly={busy}
+                          required
+                          maxLength={4000}
+                        />
+                      </label>
+                    </>
                   ) : docs ? (
                     <label>
                       Upload UTF-8 text or CSV, up to 5 MB
@@ -1048,7 +1127,9 @@ function Board({
                   <div className="flex">
                     <button
                       className="primary"
-                      disabled={busy || (chat && !provider)}
+                      disabled={
+                        busy || (chat && (!provider || !question.trim()))
+                      }
                     >
                       {chat
                         ? "Send"
@@ -1094,9 +1175,35 @@ function Board({
                   {chat && (
                     <button
                       disabled={busy}
-                      onClick={() => run(() => read(r.id))}
+                      onClick={() =>
+                        run(async () => {
+                          await read(r.id);
+                          resetQuestion();
+                        })
+                      }
                     >
                       Open conversation
+                    </button>
+                  )}
+                  {write && local && (tasks || tab === "Projects") && (
+                    <button
+                      disabled={busy}
+                      className="soft"
+                      onClick={() => {
+                        navigate("Assistant");
+                        setFocus({
+                          kind: tasks ? "task" : "project",
+                          id: r.id,
+                          title: r.title || "",
+                        });
+                        setQuestion(
+                          tasks
+                            ? "Suggest a short checklist and a clear definition of done for this task."
+                            : "What should I tackle first in this project? Explain the order and flag any blockers.",
+                        );
+                      }}
+                    >
+                      {tasks ? "Ask AI about task" : "Ask AI about project"}
                     </button>
                   )}
                   {write && tab === "Projects" && (
@@ -1183,6 +1290,7 @@ function Board({
                           void run(async () => {
                             await call(path + "/" + r.id, { method: "DELETE" });
                             if (thread === r.id) {
+                              resetQuestion();
                               open("");
                               history([]);
                             }

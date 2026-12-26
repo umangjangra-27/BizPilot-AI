@@ -16,7 +16,11 @@ BizPilot AI helps founders and small teams turn a business idea into a plan, bre
 
 Open the [connected assistant](https://bizpilot-ai-pearl.vercel.app/connected#assistant), sign in and choose **AI Assistant**. Ask a focused question such as "What should I ask potential customers before opening a bakery?" Follow up in the same thread or reopen it from the conversation list. Completed replies are saved in the signed-in workspace.
 
-The connected service can run a compact Qwen3 model on the server. It uses recent chat messages and project and task counts. Allow extra time for the first reply on a cold server. Review suggestions before using them. The public demo uses sample records. See the [inference setup and limits](database/API.md#connected-workspace-additions).
+From the public demo, choose **Ask AI**, type your question and choose **Continue to AI**. The unsent question stays in memory in the same tab through sign-in. Review the selected workspace and press **Send**. Refreshing the page before sending clears the draft. Demo records and files stay behind.
+
+For help with a particular record, open **Projects** or **Tasks** in a connected workspace and choose **Ask AI about project** or **Ask AI about task**. Review or replace the suggested question. The context card describes the selected data. **Remove context** stops attaching fresh record details. Start a new conversation to leave the previous messages behind.
+
+The connected service runs a compact Qwen3 model on Vercel. It uses recent messages and workspace counts. A selected project includes up to five open tasks, highest priority first. A selected task includes its project name, priority, status and due date. The assistant suggests next steps and cannot change the records. Allow extra time for the first reply on a cold server. Review suggestions before using them. See the [inference setup and limits](database/API.md#connected-workspace-additions).
 
 ## Quick start
 

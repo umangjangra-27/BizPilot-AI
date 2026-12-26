@@ -1,3 +1,5 @@
+import { useNavigate } from "react-router-dom";
+import { AssistantDraft } from "./assistant-draft";
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import Markdown from "react-markdown";
@@ -31,6 +33,13 @@ export default function Chat({
   refresh: () => Promise<State>;
   go: (p: string) => void;
 }) {
+  const { setDraft } = React.useContext(AssistantDraft);
+  const navigate = useNavigate();
+  const handoff = !s.ai && import.meta.env.CONNECTED_AVAILABLE;
+  function continueInWorkspace() {
+    setDraft(input.trim());
+    navigate("/connected#assistant");
+  }
   const [input, type] = useState(seed),
     [query, search] = useState(""),
     [attach, show] = useState(false),
@@ -63,7 +72,9 @@ export default function Chat({
     show(false);
   }
   async function submit(req: Prompt) {
-    if (!s.ai || busy || !req.prompt.trim()) return;
+    if (busy || !req.prompt.trim()) return;
+    if (handoff) return continueInWorkspace();
+    if (!s.ai) return;
     const c = new AbortController();
     controller.current = c;
     send(req);
@@ -129,7 +140,9 @@ export default function Chat({
       <section className="card conversation">
         <div className="between">
           <h2>AI Assistant</h2>
-          <small>{s.business} · Shared chat</small>
+          <small>
+            {s.business} · {handoff ? "Question draft" : "Shared chat"}
+          </small>
         </div>
         <div className="transcript" ref={log} role="log" aria-busy={busy}>
           {!history && !pending && (
@@ -137,14 +150,23 @@ export default function Chat({
               <AIOrb state={stage} />
               <h3>What are you working on?</h3>
               <p>
-                Ask about your projects, finances or next business decision.
+                {handoff
+                  ? "Start a question here. Review it in your signed-in workspace before sending."
+                  : "Ask about your projects, finances or next business decision."}
               </p>
               <div className="flex">
-                {[
-                  "Summarize my open tasks",
-                  "Compare revenue and expenses",
-                  "Plan a product launch",
-                ].map((x) => (
+                {(handoff
+                  ? [
+                      "Plan a product launch",
+                      "How can I test demand for my idea?",
+                      "Write three customer interview questions",
+                    ]
+                  : [
+                      "Summarize my open tasks",
+                      "Compare revenue and expenses",
+                      "Plan a product launch",
+                    ]
+                ).map((x) => (
                   <button className="soft" key={x} onClick={() => type(x)}>
                     {x}
                   </button>
@@ -239,16 +261,22 @@ export default function Chat({
                 ? "Thinking…"
                 : stage === "streaming"
                   ? "Writing…"
-                  : !s.ai
-                    ? "AI chat requires a connected workspace."
-                    : stage === "success"
-                      ? "Saved to workspace"
-                      : "Gemini can use recent tasks, projects and finance records.")}
+                  : handoff
+                    ? "Only your question carries over in this tab. Sign in to get an answer."
+                    : !s.ai
+                      ? "AI chat is unavailable on this server."
+                      : stage === "success"
+                        ? "Saved to workspace"
+                        : "Gemini can use recent tasks, projects and finance records.")}
           </small>
-          {!s.ai && import.meta.env.CONNECTED_AVAILABLE && (
-            <a className="link" href="/connected#assistant">
-              Open workspace AI
-            </a>
+          {handoff && (
+            <button
+              type="button"
+              className="link"
+              onClick={continueInWorkspace}
+            >
+              {input.trim() ? "Continue to AI" : "Open workspace AI"}
+            </button>
           )}
           {failed && (
             <button className="link" onClick={() => submit(failed)}>
@@ -300,20 +328,22 @@ export default function Chat({
             });
           }}
         >
-          <button
-            aria-label="Attach workspace files"
-            disabled={busy}
-            type="button"
-            onClick={() => show(!attach)}
-          >
-            <Paperclip />
-            {files.length || ""}
-          </button>
+          {s.ai && (
+            <button
+              aria-label="Attach workspace files"
+              disabled={busy}
+              type="button"
+              onClick={() => show(!attach)}
+            >
+              <Paperclip />
+              {files.length || ""}
+            </button>
+          )}
           <textarea
             aria-label="Message"
             value={input}
             disabled={busy}
-            maxLength={60000}
+            maxLength={handoff ? 4000 : 60000}
             rows={2}
             onKeyDown={(e) => {
               if (
@@ -346,8 +376,10 @@ export default function Chat({
               className="primary"
               key="send"
               type="submit"
-              aria-label="Send message"
-              disabled={!input.trim() || !s.ai}
+              aria-label={
+                handoff ? "Continue with this question" : "Send message"
+              }
+              disabled={!input.trim() || (!s.ai && !handoff)}
             >
               <ArrowUp />
             </button>

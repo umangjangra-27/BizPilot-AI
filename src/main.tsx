@@ -1,3 +1,4 @@
+import { AssistantDraft } from "./assistant-draft";
 import { Workspace } from "./workspace";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -399,67 +400,71 @@ function Missing() {
 }
 function Router() {
   const { pathname, hash } = useLocation();
+  const [draft, setDraft] = useState("");
   useEffect(() => {
+    if (pathname !== "/connected") setDraft("");
     if (!location.hash) window.scrollTo(0, 0);
   }, [pathname]);
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route
-        path="/connected"
-        element={
-          <Suspense fallback={<OpeningScreen connecting />}>
-            <Connected />
-          </Suspense>
-        }
-      />
-      {[
-        "signup",
-        "login",
-        "forgot-password",
-        "reset-password",
-        "verify-email",
-      ].map((mode) => (
+    <AssistantDraft.Provider value={{ draft, setDraft }}>
+      <Routes>
+        <Route path="/" element={<Home />} />
         <Route
-          key={mode}
-          path={"/" + mode}
+          path="/connected"
           element={
-            import.meta.env.ACCOUNTS_AVAILABLE ? (
-              <Suspense fallback={<OpeningScreen connecting />}>
-                <Auth key={mode + hash} mode={mode} />
-              </Suspense>
+            <Suspense fallback={<OpeningScreen connecting />}>
+              <Connected />
+            </Suspense>
+          }
+        />
+        {[
+          "signup",
+          "login",
+          "forgot-password",
+          "reset-password",
+          "verify-email",
+        ].map((mode) => (
+          <Route
+            key={mode}
+            path={"/" + mode}
+            element={
+              import.meta.env.ACCOUNTS_AVAILABLE ? (
+                <Suspense fallback={<OpeningScreen connecting />}>
+                  <Auth key={mode + hash} mode={mode} />
+                </Suspense>
+              ) : (
+                <Navigate
+                  replace
+                  to={
+                    import.meta.env.CONNECTED_AVAILABLE
+                      ? "/connected" +
+                        (mode === "signup"
+                          ? "#signup"
+                          : mode === "forgot-password"
+                            ? "#forgot-password"
+                            : "")
+                      : "/demo/overview"
+                  }
+                />
+              )
+            }
+          />
+        ))}
+        <Route
+          path="/app/:view"
+          element={
+            !import.meta.env.ACCOUNTS_AVAILABLE &&
+            import.meta.env.CONNECTED_AVAILABLE ? (
+              <Navigate to="/connected" replace />
             ) : (
-              <Navigate
-                replace
-                to={
-                  import.meta.env.CONNECTED_AVAILABLE
-                    ? "/connected" +
-                      (mode === "signup"
-                        ? "#signup"
-                        : mode === "forgot-password"
-                          ? "#forgot-password"
-                          : "")
-                    : "/demo/overview"
-                }
-              />
+              <ProtectedRoute />
             )
           }
         />
-      ))}
-      <Route
-        path="/app/:view"
-        element={
-          !import.meta.env.ACCOUNTS_AVAILABLE &&
-          import.meta.env.CONNECTED_AVAILABLE ? (
-            <Navigate to="/connected" replace />
-          ) : (
-            <ProtectedRoute />
-          )
-        }
-      />
-      <Route path="/demo/:view" element={<App initial={demo} />} />
-      <Route path="*" element={<Missing />} />
-    </Routes>
+        <Route path="/demo/:view" element={<App initial={demo} />} />
+        <Route path="*" element={<Missing />} />
+      </Routes>
+    </AssistantDraft.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(
